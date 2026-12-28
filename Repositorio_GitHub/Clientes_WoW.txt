@@ -1,4 +1,0 @@
-# Optional: add the exact name of your game executable (one .exe per line).
-# The monitor already supports Wow.exe, Wow-64.exe, WowClassic.exe and
-# several WoW Forever names. Do not write full paths or launcher names.
-# Opcional: escribe el nombre exacto de tu ejecutable si no lo detecta.
