@@ -1,0 +1,125 @@
+AUTOTRANSLATE FOREVER 1.3.3 — BETA
+Cliente objetivo: WoW Forever 1.60.1 (71346; interfaz 16001).
+Edición independiente de TranslateForever (PlusWorks Studio, licencia MIT).
+
+INSTALACIÓN NUEVA
+1. Cierra completamente WoW.
+2. Si tienes TranslateForever instalado, muévelo fuera de Interface/AddOns.
+   No cargues ambas versiones a la vez: comparten nombres internos y protocolo.
+3. Extrae este ZIP en Interface/AddOns. La ruta debe ser:
+   Interface/AddOns/AutoTranslateForever/AutoTranslateForever.toc
+4. Descarga manualmente AutoTranslate Forever Windows desde la página de
+   versiones: https://github.com/grafink-svg/AutoTranslateForever/releases
+   El ZIP de WoW no lo incluye.
+5. Para el nuevo inicio automático, descarga Windows 1.3.3. Extrae todo
+   el ZIP en una carpeta permanente. Ejecuta Inicio_automatico.vbs una vez
+   y acepta si deseas que el traductor se abra con WoW. También puedes abrir
+   AutoTranslateForever.exe manualmente. El addon no ejecuta programas de Windows.
+6. Al iniciar el juego por primera vez, el addon muestra un aviso de privacidad.
+   Elige «Autorizar» solo si aceptas el envío de textos al traductor externo,
+   o «Solo local» para usar el diccionario. La elección se guarda.
+   Puedes cambiarla en /tf > Ajustes. En instalaciones nuevas «Traducir al
+   escribir» viene marcado (Enter traduce, Mayús+Enter envía sin traducir);
+   si ya tenías una preferencia, se conserva.
+7. Si «Siempre sin conexión» estaba activado, desmárcalo para usar Windows.
+   Comprueba /tf test. El programa no debe tapar la esquina superior izquierda
+   de la ventana del juego.
+
+MIGRACIÓN (SOLO SI YA USABAS TRANSLATEFOREVER)
+Con WoW cerrado, copia (NO elimines) el archivo:
+  WTF/Account/<cuenta>/SavedVariables/TranslateForever.lua
+a:
+  WTF/Account/<cuenta>/SavedVariables/AutoTranslateForever.lua
+Si existe el destino, guarda una copia antes. No mezcles dos archivos Lua.
+El nombre interno TranslateForeverDB se conserva intencionadamente para que
+la copia mantenga idiomas, mensajes, memoria, posiciones y preferencias.
+Repite para cada cuenta de juego que quieras migrar. Si no encuentras ese archivo,
+no es necesario crear uno: empieza con los ajustes por defecto.
+La autorización en línea se solicita si no hay una decisión guardada. Un permiso
+ya aceptado se conserva; una decisión guardada de usar solo local también.
+
+FUNCIONES Y PRIVACIDAD
+- Traducción automática en grupo, líder, banda, líder y avisos, cuando la autorizas.
+- El texto original está disponible mediante la etiqueta del idioma.
+- Mensajes rápidos, diccionario local, memoria y traducción de misiones.
+- En línea, el puente para Windows lee los datos que muestra el addon en una
+  pequeña cuadrícula de píxeles de la pantalla; envía textos a Google Translate
+  o al proveedor elegido (incluye respaldo en Google), y devuelve resultados
+  mediante portapapeles/teclado o los muestra en su ventana.
+- En modo local no se entregan textos al puente; sigue disponible el diccionario.
+  Ping, sincronización de idiomas y control de ventana no contienen chat.
+  No compartas mensajes privados ni datos personales de terceros sin permiso.
+  /tf privacidad off detiene nuevas solicitudes y limpia la cola local; no
+  puede retirar datos ya entregados al programa ni cancelar solicitudes externas.
+- El programa externo puede usar el portapapeles, atajos y automatización de
+  teclado para su función de traducción. No es un addon que juegue por ti.
+  Consulta las normas de tu servidor antes de usarlo, especialmente el envío de teclas.
+  En combate, el addon mantiene el bloqueo del receptor de teclado; si el cliente
+  permite leer el chat, puede mostrarse la traducción en Windows como alternativa.
+  No se eluden restricciones del cliente. El retorno dentro del juego durante
+  combate no está garantizado.
+
+COMANDOS
+/tf                    Ventana principal
+/tf ajustes            Ajustes avanzados
+/tf privacidad         Explicación de la privacidad
+/tf privacidad on      Autorizar traducción en línea, tras leer la explicación
+/tf privacidad off     Volver al modo local
+/tf test               Probar la conexión (prueba unidireccional sin autorización)
+/tf diagnostico        Contadores de traducción por canal, sin textos de chat
+/tf rueda              Rueda
+/tf diccionario        Diccionario local
+/tf lang es            Interfaz en español
+
+ESTADO Y CRÉDITOS
+Pruebas simuladas Lua: carga con el nuevo nombre, ajustes migrados, pestañas,
+rueda, hooks de grupo y banda, permiso explícito y bloqueo de peticiones
+sin permiso. Las versiones 1.2.1/1.2.2 se probaron en el cliente del autor.
+La beta 1.3.0 recibió pruebas reales: la traducción mediante clic en [ES]
+funcionó, pero el procesamiento automático fue intermitente.
+La beta 1.3.1 corrige dos puntos del sistema automático:
+- Se usa la pestaña donde apareció el mensaje original, no siempre General.
+- Se procesan mensajes en cola, uno a uno. Si se está escribiendo o existe
+  una petición pendiente, se espera brevemente; si sigue ocupado después de
+  12 segundos, se utiliza la ventana de Windows sin quitar el foco.
+- Se mantiene la alternativa del puente en combate sin forzar el teclado.
+- El comando /tf diagnostico distingue recibidos, automáticos, enviados,
+  devueltos, intentos locales, entregados a Windows, fallos y clics manuales.
+  Son contadores por canal de la sesión, no guardan textos o nombres.
+Pruebas simuladas 1.3.1: traducciones asíncronas, pestañas distintas, mensajes
+consecutivos de grupo/líder/banda, duplicados, foco de escritura, combate
+y privacidad. Aún requiere probarse en el juego real para confirmar la causa.
+Edición mantenida por o0_loko_0o (CurseForge) / grafink-svg (GitHub).
+No es una versión oficial de PlusWorks Studio ni de Blizzard.
+Código original MIT: https://github.com/aktalaybilisim/TranslateForever
+Se incluye su LICENSE íntegro y el aviso de licencia de las fuentes.
+
+NOVEDADES 1.3.2
+- «Traducir al escribir» activado por defecto para nuevas instalaciones.
+- Aviso de autorización de traducción en línea al primer inicio, no marcado
+  automáticamente. Se espera a salir de combate si es necesario.
+- Mensaje de estado explícito «Modo local: sin autorización» o
+  «Modo local: sin conexión», en lugar de tratarlo como un fallo del puente.
+- Probar conexión explica si falta permiso; solo envía una señal diagnóstica
+  sin texto si no lo hay. Se mantienen los ajustes previos y la cola 1.3.1.
+
+Se verificaron cinco escenarios simulados: primera instalación/aceptación,
+rechazo, migración con permiso previo, rechazo guardado y actualización
+con preferencia de escritura desactivada. Falta prueba real del aviso.
+La beta 1.3.2 no requería otra versión del ejecutable.
+
+NOVEDADES 1.3.3
+- Libera el receptor si comienza un combate; cancela reintentos de teclado
+  pendientes sin marcar al puente como desconectado. No puede retirar una
+  acción ya recibida por Windows.
+- Memoria y diccionario permanecen activos para mensajes legibles. Traducción
+  en Windows durante combate y recuperación de hasta 40 mensajes recientes
+  (máximo 10 minutos) después, cuando el cliente y el puente lo permitan.
+  Esto puede repetir una consulta en línea. El chat oculto no se lee.
+- Control mostrar/ocultar más robusto y comprobación de reconexión al pulsar
+  el icono. El monitor de Windows es voluntario, requiere activación una vez.
+- Pruebas simuladas Lua satisfactorias. El mantenedor confirmó en WoW Forever
+  real que la traducción al escribir en combate funciona sin problemas y
+  que Windows inicia el traductor al abrir WoW, incluso tras cerrarlo
+  manualmente o apagar y volver a iniciar el equipo (28/12/2026).
+

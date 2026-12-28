@@ -2,16 +2,16 @@
 
 [English installation guide](INSTALL_EN.md)
 
-**Versión 1.3.2 (Beta)** · WoW Forever Classic Plus · Cliente objetivo 1.60.1 (71346), interfaz 16001.
+**Versión 1.3.3 (Beta)** · WoW Forever Classic Plus · Cliente objetivo 1.60.1 (71346), interfaz 16001.
 
-> **IMPORTANTE:** AutoTranslate Forever consta de un addon para WoW y una aplicación complementaria portátil para Windows de 64 bits. Para utilizar la traducción en línea, debes abrir la aplicación de Windows en cada sesión de juego si no está ya ejecutándose. Instalar el addon desde CurseForge no instala ni inicia el programa de Windows.
+> **IMPORTANTE:** AutoTranslate Forever consta de un addon para WoW y una aplicación complementaria portátil para Windows de 64 bits. La traducción en línea necesita la aplicación de Windows. Puedes activar su inicio automático una sola vez (sección 5). Instalar el addon desde CurseForge no instala ni inicia el programa de Windows.
 
 ## 1. Descargar los archivos
 
 En [GitHub Releases](https://github.com/grafink-svg/AutoTranslateForever/releases) encontrarás:
 
-- `AutoTranslate_Forever_Addon_1.3.2.zip`: addon del juego. Si ya lo instalaste desde CurseForge, no necesitas instalarlo otra vez.
-- `AutoTranslate_Forever_Windows_1.3.2.zip`: aplicación complementaria para Windows.
+- `AutoTranslate_Forever_Addon_1.3.3.zip`: addon del juego. Si ya lo instalaste desde CurseForge, no necesitas instalarlo otra vez.
+- `AutoTranslate_Forever_Windows_1.3.3.zip`: aplicación complementaria para Windows.
 - `SHA256SUMS.txt`: sumas de comprobación de los ZIP.
 
 Descarga los archivos únicamente desde las páginas oficiales del proyecto. El ejecutable personalizado no está firmado digitalmente; comprueba el SHA-256 y analiza los archivos con tu protección habitual. No desactives el antivirus. Consulta las normas de tu servidor sobre aplicaciones externas y automatización de teclado antes de utilizarlo.
@@ -39,7 +39,7 @@ Evita que quede una carpeta `AutoTranslateForever` duplicada dentro de otra. Cua
 ## 3. Preparar la aplicación de Windows
 
 1. Cierra cualquier instancia anterior de TranslateForever o AutoTranslate Forever.
-2. Pulsa con el botón derecho sobre `AutoTranslate_Forever_Windows_1.3.2.zip` y elige **Extraer todo**.
+2. Pulsa con el botón derecho sobre `AutoTranslate_Forever_Windows_1.3.3.zip` y elige **Extraer todo**.
 3. Guarda la carpeta extraída en un lugar permanente, separado de `Interface\AddOns`. Por ejemplo, en Documentos.
 4. Conserva todos los archivos y carpetas que contiene. La estructura principal debe quedar así:
 
@@ -48,6 +48,9 @@ AutoTranslateForever/
 ├── AutoTranslateForever.exe
 ├── _internal/
 ├── Art/
+├── Inicio_automatico.vbs
+├── Desactivar_inicio_automatico.vbs
+├── Clientes_WoW.txt
 ├── Personalizacion.py
 ├── LEEME.txt
 └── LICENSE
@@ -79,22 +82,22 @@ A partir de ese momento, podrás abrir el traductor haciendo doble clic en el ic
 
 La prueba de conexión sin autorización en línea solo envía una señal diagnóstica, no texto de chat.
 
-## 5. Qué hacer cada vez que vayas a jugar
+## 5. Inicio automático al abrir WoW (nuevo)
 
-1. Haz doble clic en el icono de **AutoTranslate Forever** del escritorio si aún no está abierto.
-2. Inicia WoW Forever.
-3. Deja el traductor ejecutándose en segundo plano durante toda la sesión. Puedes minimizarlo u ocultarlo.
-4. Comprueba la conexión si es necesario con `/tf test`.
-5. Para finalizar el programa por completo, utiliza su menú de clic derecho y selecciona **Cerrar completamente**.
+1. Cierra la aplicación antigua. Si tenía la opción **Iniciar con Windows** activada, desactívala para evitar arrancar una copia de otra carpeta.
+2. En la carpeta permanente del ZIP Windows 1.3.3, haz doble clic en **Inicio_automatico.vbs** y confirma que deseas activar el inicio.
+3. El pequeño monitor se inicia con tu sesión de Windows y comprueba periódicamente si está ejecutándose WoW. Cuando detecta el cliente, abre AutoTranslateForever.exe si no existe otra instancia detectada. Si se cierra durante el juego, intenta abrirlo de nuevo; puede tardar hasta unos segundos.
+4. Abre WoW normalmente. El icono Windows del chat muestra/oculta el traductor cuando está ejecutándose. Si acaba de cerrarse, espera a que el monitor lo vuelva a abrir y pulsa el icono.
+5. Para desactivar el monitor, ejecuta **Desactivar_inicio_automatico.vbs**; después puedes cerrar el traductor completamente.
 
-Si en tu versión aparece la opción **Iniciar con Windows (aparece al iniciar el juego)**, puedes activarla voluntariamente para evitar la apertura manual. Comprueba después de reiniciar Windows que funciona en tu equipo.
+El monitor es opcional, solo para el usuario actual, sin permisos de administrador. No captura pantalla, no lee chat, no usa el teclado ni accede a Internet. Requiere Windows Script Host y WMI habilitados. Si no está disponible, utiliza el inicio con Windows del menú de la aplicación o ábrela manualmente. Si el cliente tiene otro nombre de ejecutable, añade su nombre exacto a `Clientes_WoW.txt`, desactiva y vuelve a activar el monitor. Si mueves la carpeta de Windows, vuelve a activar el inicio desde su nueva ubicación.
 
 ## 6. Uso básico dentro del juego
 
 - La traducción automática entrante está prevista para grupo y banda, incluidos líderes y avisos, cuando la traducción en línea está autorizada.
 - En instalaciones nuevas, **Enter** traduce lo que escribes y **Mayús + Enter** envía el mensaje original. Puedes cambiar este comportamiento en Ajustes; tus preferencias anteriores se conservan.
 - Puedes recuperar la ventana de Windows mediante el botón Windows del chat o pulsando con el botón derecho en el icono del minimapa.
-- En combate, el cliente puede limitar la lectura de mensajes y la devolución de traducciones al chat; cuando es posible leerlos, la traducción puede mostrarse en la aplicación de Windows.
+- En combate, la memoria y el diccionario pueden seguir traduciendo mensajes legibles. Las solicitudes automáticas en línea se muestran en Windows y se intenta recuperar su resultado en el chat al acabar el combate (hasta 40 mensajes recientes, durante un máximo de 10 minutos). Pueden producirse dos consultas al proveedor por un mismo mensaje. No se sortean restricciones del cliente: los mensajes ocultos por el juego no pueden traducirse.
 
 | Comando | Función |
 | --- | --- |
@@ -112,6 +115,7 @@ Si en tu versión aparece la opción **Iniciar con Windows (aparece al iniciar e
 | --- | --- |
 | No aparece el addon | Revisa la ruta del archivo `.toc`, evita carpetas duplicadas y comprueba la lista de addons del juego. |
 | No abre la aplicación de Windows | Extrae el ZIP completo, verifica la integridad y comprueba que `_internal` y `Art` estén junto al EXE. |
+| Inicio automático no detecta WoW | Comprueba el nombre del archivo ejecutable en el Administrador de tareas y añádelo a Clientes_WoW.txt. Desactiva y vuelve a activar el monitor. |
 | No conecta con el juego | Confirma que el programa está abierto, deja libre la esquina superior izquierda de WoW y usa `/tf test` fuera de combate. |
 | Solo funciona el diccionario | Revisa la autorización en línea y la opción Siempre sin conexión. |
 | No traduce o tarda | Comprueba los idiomas, la conexión a Internet, el servicio seleccionado y la cola. Prueba fuera de combate. |
@@ -135,7 +139,7 @@ Si el destino existe, guarda una copia antes. No mezcles ambos archivos. Para un
 - [Comunicar un problema](https://github.com/grafink-svg/AutoTranslateForever/issues)
 - [Aviso de privacidad](PRIVACIDAD.md)
 
-La traducción en línea puede enviar textos a Google Translate o al proveedor elegido (Google puede actuar como respaldo). No compartas mensajes privados sin permiso ni publiques claves API, configuraciones, capturas o registros sin revisarlos. La versión 1.3.2 es beta; el paquete documenta limitaciones en combate y pruebas pendientes del ejecutable personalizado y del aviso inicial.
+La traducción en línea puede enviar textos a Google Translate o al proveedor elegido (Google puede actuar como respaldo). No compartas mensajes privados sin permiso ni publiques claves API, configuraciones, capturas o registros sin revisarlos. La versión 1.3.3 es beta; se ha probado la recuperación de combate en una simulación Lua. El mantenedor ha confirmado que la traducción funciona durante el combate y que el traductor se inicia automáticamente al abrir WoW, incluso después de cerrarlo manualmente o apagar y volver a iniciar el equipo; el ejecutable de traducción sigue siendo el de 1.3.2.
 
 **Mantenimiento:** grafink-svg (GitHub) / o0_loko_0o (CurseForge).  
 Edición independiente basada en TranslateForever, de PlusWorks Studio (MIT). No afiliada a PlusWorks Studio ni a Blizzard.

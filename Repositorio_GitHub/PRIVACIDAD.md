@@ -37,3 +37,12 @@ En 1.3.2, el primer inicio solicita esta autorización mediante un diálogo.
 Una decisión de aceptar o permanecer en modo local se conserva. Si no se
 autoriza, la prueba de conexión únicamente envía una señal diagnóstica sin
 texto. Se conservan las preferencias anteriores.
+
+En 1.3.3, el monitor de inicio automático es voluntario. Solo consulta los
+nombres y propietario de procesos locales mediante WMI y ejecuta el traductor
+ya incluido si detecta WoW. No lee chats, no captura pantalla, no introduce
+teclas y no usa la red. Puedes desactivarlo con Desactivar_inicio_automatico.vbs.
+El addon conserva temporalmente hasta 40 mensajes legibles en memoria durante
+combate (hasta 10 minutos); un mensaje enviado a Windows durante combate
+puede volver a consultarse para recuperar su traducción en el chat al salir.
+El permiso en línea sigue siendo imprescindible.
