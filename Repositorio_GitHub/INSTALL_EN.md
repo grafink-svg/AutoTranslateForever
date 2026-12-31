@@ -2,7 +2,7 @@
 
 [Guía de instalación en español](INSTALL_ES.md)
 
-**Version 1.3.5 (Beta)** · WoW Forever Classic Plus · Target client 1.60.1 (71346), interface 16001.
+**Addon 1.3.6 (Beta) · Windows 1.3.5** · WoW Forever Classic Plus · Target client 1.60.1 (71346), interface 16001.
 
 > **IMPORTANT:** AutoTranslate Forever consists of a WoW addon and a portable companion application for 64-bit Windows. Online translation requires the Windows application. You can enable automatic startup once (section 5). Installing the addon through CurseForge does not install or launch the Windows application.
 
@@ -10,7 +10,7 @@
 
 On [GitHub Releases](https://github.com/grafink-svg/AutoTranslateForever/releases) you will find:
 
-- `AutoTranslate_Forever_Addon_1.3.5.zip`: in-game addon. If you already installed it through CurseForge, you do not need to install it again.
+- `AutoTranslate_Forever_Addon_1.3.6.zip`: in-game addon. If you already installed it through CurseForge, you do not need to install it again.
 - `AutoTranslate_Forever_Windows_1.3.5.zip`: Windows companion application.
 - `SHA256SUMS.txt`: ZIP file checksums.
 
@@ -94,7 +94,8 @@ The monitor is optional, per-user, and requires no administrator privileges. It 
 
 ## 6. Basic in-game use
 
-- Automatic incoming translation covers party, raid, guild and whispers, including leaders and raid warnings. To allow automatic online whispers, also enable Automatic online whispers in Settings or type /tf whispers on.
+- Guild and officer chat remain native and are not translated by the addon.
+- Automatic incoming translation covers party, raid and whispers, including leaders and raid warnings. To allow automatic online whispers, also enable Automatic online whispers in Settings or type /tf whispers on.
 - On new installations, **Enter** translates what you type and **Shift + Enter** sends the original message. This behavior can be changed in Settings; existing preferences are preserved.
 - You can recall the Windows application using the Windows button in the chat or by right-clicking the minimap icon.
 - Online translations are prepared in Windows without keyboard input. The result is displayed in its window and returns automatically to the game chat while the character is stationary, out of combat, and not typing. A return grant lasts at most 0.55 seconds per attempt (up to three spaced attempts); movement or combat withdraws it. A keystroke coinciding with this brief window may still be lost, since return uses the game's clipboard and keyboard. While moving or in combat, online results appear in Windows and local results in chat; automatic keyboard return is not attempted. The client can hide messages that cannot be translated.
@@ -139,7 +140,7 @@ If the destination exists, back it up first. Do not merge the two files. For a f
 - [Report an issue](https://github.com/grafink-svg/AutoTranslateForever/issues)
 - [Privacy notice (Spanish)](PRIVACIDAD.md)
 
-Online translation may send texts to Google Translate or your selected provider (Google may be used as a fallback). Do not share private messages without permission or publish API keys, configuration files, screenshots, or logs without reviewing them. Version 1.3.5 is a beta: two-stage preparation and short return grants passed simulated Lua/Python tests; real Windows and WoW testing remains pending. In 1.3.3, combat recovery was tested in a Lua simulation. The maintainer confirmed that translation works during combat and that the companion starts automatically when WoW launches, including after closing it manually or shutting down and starting the computer again; Windows 1.3.5 adds the return layer to the existing engine. Both ZIPs must be updated for this beta.
+Online translation may send texts to Google Translate or your selected provider (Google may be used as a fallback). Do not share private messages without permission or publish API keys, configuration files, screenshots, or logs without reviewing them. Version 1.3.5 passed simulated Lua/Python tests of two-stage preparation and short return grants. The maintainer tested it in their own WoW Forever and Windows installation: during combat, chat returns can be delayed and then resume, and no movement or ability interruption was observed in the reported tests. Other configurations and situations are not guaranteed. In 1.3.3, combat recovery was tested in a Lua simulation. The maintainer confirmed that translation works during combat and that the companion starts automatically when WoW launches, including after closing it manually or shutting down and starting the computer again; Windows 1.3.5 adds the return layer to the existing engine. Addon 1.3.6 uses the unchanged Windows 1.3.5 companion. Guild and officer exclusion passed simulated tests; in-game verification is pending.
 
 **Maintained by:** grafink-svg (GitHub) / o0_loko_0o (CurseForge).  
 Independent edition based on TranslateForever by PlusWorks Studio (MIT). Not affiliated with PlusWorks Studio or Blizzard.

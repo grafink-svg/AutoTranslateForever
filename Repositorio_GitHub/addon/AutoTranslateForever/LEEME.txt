@@ -1,4 +1,4 @@
-AUTOTRANSLATE FOREVER 1.3.5 — BETA
+AUTOTRANSLATE FOREVER 1.3.6 — BETA
 Cliente objetivo: WoW Forever 1.60.1 (71346; interfaz 16001).
 Edición independiente de TranslateForever (PlusWorks Studio, licencia MIT).
 
@@ -39,8 +39,9 @@ La autorización en línea se solicita si no hay una decisión guardada. Un perm
 ya aceptado se conserva; una decisión guardada de usar solo local también.
 
 FUNCIONES Y PRIVACIDAD
-- Traducción automática en grupo, banda, hermandad y susurros. Para autorizar
+- Traducción automática en grupo, banda y susurros. Para autorizar
   susurros automáticos en línea: /tf susurros on.
+- Hermandad y oficiales no se traducen: chat normal, sin cola ni puente.
 - El texto original está disponible mediante la etiqueta del idioma.
 - Mensajes rápidos, diccionario local, memoria y traducción de misiones.
 - En línea, el puente para Windows lee los datos que muestra el addon en una
@@ -56,7 +57,7 @@ FUNCIONES Y PRIVACIDAD
   teclado para su función de traducción. No es un addon que juegue por ti.
   Consulta las normas de tu servidor antes de usarlo, especialmente el envío de teclas.
   Las traducciones en línea se preparan en Windows sin usar el teclado. El resultado se muestra en su ventana y vuelve automáticamente al chat cuando el personaje permanece quieto, fuera de combate y sin un cuadro de texto abierto. La autorización de retorno dura como máximo 0,55 segundos por intento (hasta tres intentos por mensaje, separados); si se inicia movimiento o combate, se cancela. Puede perderse una pulsación si coincide con esa ventana breve: el retorno usa el portapapeles y el teclado del cliente. Mientras corres o combates, Windows muestra las traducciones en línea y el chat muestra las locales; no se intenta devolver texto al chat en movimiento o combate. El cliente puede ocultar mensajes que no pueden traducirse.
-  Actualiza simultáneamente el addon y Windows a 1.3.5.
+  El addon 1.3.6 usa Windows 1.3.5 sin cambios; si ya lo tienes, no lo reinstales.
 
 COMANDOS
 /tf                    Ventana principal
@@ -141,4 +142,9 @@ NOVEDADES 1.3.5 (31/12/2026)
   personaje está quieto y fuera de combate, previa autorización visible.
 - No se devuelven traducciones por teclado durante movimiento o combate.
 - Ambos ZIP 1.3.5 son necesarios. La capa nueva usa el motor existente.
-- Pruebas simuladas Lua y Python superadas; pendiente confirmar en el cliente real.
+- Pruebas simuladas Lua y Python superadas. El mantenedor ha probado la versión en su instalación de WoW Forever y Windows: durante el combate, la devolución de mensajes puede aplazarse y después reanudarse; no observó problemas de movimiento ni de habilidades durante las pruebas realizadas. Esto no garantiza el comportamiento en todas las situaciones.
+
+NOVEDADES 1.3.6 (31/12/2026)
+- Hermandad y oficiales excluidos por completo de la traducción del addon.
+- Se conserva Windows 1.3.5 y el resto de canales.
+- Pruebas simuladas superadas; pendiente prueba real en mazmorra.

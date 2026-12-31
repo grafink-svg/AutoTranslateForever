@@ -1,9 +1,15 @@
-# 1.3.5 (Beta) — 31/12/2026
+# 1.3.6 (Beta) — 31/12/2026
+- Excluye completamente los canales de hermandad y oficiales del procesamiento automático del addon: sin etiquetas nuevas, cola, diccionario, memoria ni solicitudes a Windows. Los mensajes de estos canales se envían y reciben en su idioma original.
+- Los enlaces antiguos de hermandad no vuelven a activar traducciones. Los comandos explícitos /g y /o en la ventana del addon conservan el texto original.
+- Se mantienen grupo, banda, susurros, ajustes, protocolo de retorno de 1.3.5 y Windows 1.3.5 (sin cambios). No es necesario reinstalar Windows si ya tienes esa versión.
+- Pruebas simuladas Lua: ráfagas de hermandad, mensajes salientes, enlace antiguo, grupo y banda, combate y permisos. Pendiente prueba real de esta corrección en WoW Forever.
+
+# 1.3.5 — 31/12/2026
 - Nuevo protocolo de dos fases para la recepción en línea: preparar la traducción en Windows (sin foco), y solicitar el retorno automático al chat solo cuando el personaje está quieto, fuera de combate y sin otro cuadro de escritura activo. No se repite la consulta al proveedor para devolver el resultado ya preparado.
 - La autorización de devolución dura hasta 0,55 s; el puente comprueba que sigue visible inmediatamente antes de usar el teclado. Si se mueve el personaje, empieza combate o se pierde foco, se retira la autorización. No hay devolución automática por teclado en movimiento/combate. Una pulsación coincidente con la breve ventana aún podría perderse.
 - Los resultados en línea también se muestran en la ventana Windows; caché y diccionario permanecen en el chat. La cola de retornos es acotada (40, máximo 75 s y tres intentos). Los mensajes privados siguen sujetos al permiso específico.
 - Se conserva el retorno manual [ES], traducción de grupo, banda, hermandad y susurros, destinatarios salientes, inicio automático y ajustes. Se requiere instalar ambos ZIP 1.3.5; Windows mantiene el motor original y los recursos visuales y añade la capa Retorno_seguro.py al arranque.
-- Diagnóstico: los contadores Windows indican preparaciones publicadas, Enviados indica intentos de retorno y Devueltos resultados recibidos (incluidos los clics manuales). Se han comprobado la codificación de los paquetes y escenarios de movimiento, combate, foco, retorno, caducidad y privacidad mediante simulación Lua y pruebas Python con un puente Windows simulado. Falta la prueba real de Windows y WoW Forever.
+- Diagnóstico: los contadores Windows indican preparaciones publicadas, Enviados indica intentos de retorno y Devueltos resultados recibidos (incluidos los clics manuales). Se han comprobado la codificación de los paquetes y escenarios de movimiento, combate, foco, retorno, caducidad y privacidad mediante simulación Lua y pruebas Python con un puente Windows simulado. El mantenedor ha probado la versión en su instalación de WoW Forever y Windows: durante el combate, la devolución de mensajes puede aplazarse y después reanudarse; no observó problemas de movimiento ni de habilidades durante las pruebas realizadas. Esto no garantiza el comportamiento en todas las situaciones.
 
 # 1.3.4 (Beta) — 31/12/2026
 - Corrige la inmovilización al recibir mensajes: la recepción automática ya no abre ni enfoca el receptor de teclado invisible, ni solicita a Windows que escriba de vuelta. El texto se traduce con memoria/diccionario dentro del juego o, si necesita Internet, automáticamente en la ventana de Windows. Pulsa [ES] para solicitar el retorno manual al chat fuera de combate.

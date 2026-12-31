@@ -797,6 +797,12 @@ local function BuildTranslatePage(page)
         frame.toChat:SetOn(false)
         frame.addReply:SetOn(false)
         frame.output.text:SetText(T("|cffaaaaaaçevriliyor...|r"))
+        if TF.IsGuildCommand(prefix) then
+            frame.result = message
+            frame.output.text:SetText(TF.Escape(message))
+            frame.toChat:SetOn(true)
+            return
+        end
         local how = TF.TranslateOutgoing(message, function(result)
             if result then
                 frame.result = result

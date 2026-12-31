@@ -371,6 +371,12 @@ local function CharCount(s)
     return strlenutf8 and strlenutf8(s) or #s
 end
 
+-- Guild and officer chat remain native: never enqueue them for translation.
+local function IsGuildChat(kind)
+    return kind == "GUILD" or kind == "OFFICER"
+        or kind == "CHAT_MSG_GUILD" or kind == "CHAT_MSG_OFFICER"
+end
+
 local LABELS = {
     SAY = "Say", YELL = "Yell", EMOTE = "Emote", WHISPER = "Whisper", BN_WHISPER = "BNet",
     PARTY = "Party", PARTY_LEADER = "Party", RAID = "Raid", RAID_LEADER = "Raid",
@@ -914,7 +920,7 @@ local function Stats(event)
     return autoStats[event]
 end
 function TF.AutoDiagnostic()
-    local names = {"PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER", "RAID_WARNING", "GUILD", "WHISPER"}
+    local names = {"PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER", "RAID_WARNING", "WHISPER"}
     PrintChat(T("ATF_DIAG_HEADER"))
     for _, name in ipairs(names) do
         local d = Stats("CHAT_MSG_" .. name)
@@ -987,7 +993,7 @@ local function CaptureFrame(m, frame)
 end
 
 local function MessageFilter(chatFrame, event, msg, author, ...)
-    if not DB then return false end
+    if not DB or IsGuildChat(event) then return false end
     if IsSecret(msg) or IsSecret(author) or type(msg) ~= "string" or msg == "" then return false end
     local language, channelName, languageID = select(1, ...), select(2, ...), select(8, ...)
     local lineID, guid = select(9, ...), select(10, ...)
@@ -1059,6 +1065,12 @@ local function ParseChatLine(line)
     local body = line:sub((stop or 0) + 1):match("^.-:%s(.*)$")
     if not body or not body:find("%S") then return nil end
     local kind = data and data:match("^[^:]*:[^:]*:([%u_]+)")
+    -- Old hyperlinks must identify a supported channel; do not recover guild
+    -- messages or ambiguous historical lines from the chat history.
+    if not kind or IsGuildChat(kind) then return nil end
+    kind = kind:gsub("^CHAT_MSG_", "")
+    if kind ~= "PARTY" and kind ~= "PARTY_LEADER" and kind ~= "RAID" and kind ~= "RAID_LEADER"
+        and kind ~= "RAID_WARNING" and kind ~= "WHISPER" then return nil end
     local author = shown and Clean(shown):gsub("^%[(.*)%]$", "%1") or ""
     return {
         label = Utf8Cut(LABELS[kind] or T("Sohbet"), 40),
@@ -1214,6 +1226,7 @@ PumpReturns = function()
 end
 
 function TF.PrepareIncoming(m)
+    if IsGuildChat(m.event) then return false end
     if #queue >= 40 then return false end
     serial = serial + 1
     local token = grantSession .. "-" .. serial
@@ -1236,6 +1249,7 @@ end
 end -- automatic return scope
 
 local function TranslateIncoming(m, chatFrame, automatic)
+    if IsGuildChat(m.event) then return true end
     local stats = Stats(m.event)
     local target = chatFrame or m.chatFrame
     local function Finish(status)
@@ -1385,6 +1399,7 @@ PumpAutomatic = function()
 end
 
 QueueAutomatic = function(m)
+    if IsGuildChat(m.event) then return end
     if m.autoState then return end
     m.autoState = "waiting"
     m.onlineAtArrival = OnlineAllowed() and (not m.private or DB.onlineWhispers == true)
@@ -1400,7 +1415,7 @@ QueueAutomatic = function(m)
 end
 
 local FILTER_EVENTS = {
-    "PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER", "RAID_WARNING", "GUILD", "WHISPER",
+    "PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER", "RAID_WARNING", "WHISPER",
 }
 
 -- Battleground maçında, boss savaşında ve Mythic+ zindanında oyun sohbet mesajlarını eklentilerden
@@ -1448,7 +1463,7 @@ end
 -- yapıştırır ve Enter'a basar. Kanalı oyunun kendi komut ayrıştırıcısı seçer.
 local TRANSLATABLE = {
     SAY = true, YELL = true, EMOTE = true, WHISPER = true, BN_WHISPER = true, PARTY = true, RAID = true,
-    RAID_WARNING = true, INSTANCE_CHAT = true, GUILD = true, OFFICER = true, CHANNEL = true,
+    RAID_WARNING = true, INSTANCE_CHAT = true, CHANNEL = true,
 }
 local SLASH = {
     SAY = "/s", YELL = "/y", EMOTE = "/e", PARTY = "/p", RAID = "/raid", RAID_WARNING = "/rw",
@@ -1625,6 +1640,10 @@ local function OnPreSendText(_, box)
             return
         end
     end
+
+    -- Guild/officer text is sent exactly as written, without dictionary or bridge.
+    -- Keep the protocol-marker and pending-private checks above this bypass.
+    if IsGuildChat(chatType) then return end
 
     -- Çevrilsin mi? "Çevir" kapalıyken (varsayılan) Enter olduğu gibi gönderir, Shift+Enter çevirir.
     -- "Çevir" açıkken tersi: Enter çevirir, Shift+Enter olduğu gibi gönderir.
@@ -1852,6 +1871,19 @@ function TF.ToggleApp(state)
 end
 
 -- "/1 merhaba" -> "/1", "merhaba";  "/w Jaina selam" -> "/w Jaina", "selam";  önek yoksa nil, metin
+function TF.IsGuildCommand(prefix)
+    if type(prefix) ~= "string" then return false end
+    local cmd = prefix:lower()
+    if cmd == "/g" or cmd == "/guild" or cmd == "/o" or cmd == "/officer" then return true end
+    for _, kind in ipairs({"GUILD", "OFFICER"}) do
+        for i = 1, 20 do
+            local alias = _G["SLASH_CHAT_" .. kind .. i]
+            if type(alias) == "string" and alias:lower() == cmd then return true end
+        end
+    end
+    return false
+end
+
 local NAME_WORDS = { ["/w"] = 1, ["/whisper"] = 1, ["/t"] = 1, ["/tell"] = 1, ["/cw"] = 2 }
 function TF.SplitCommand(text)
     text = text:match("^%s*(.-)%s*$")

@@ -15,7 +15,7 @@ function GetCurrentKeyBoardFocus() return focus end
 function GetPhysicalScreenSize() return 1920,1080 end
 function UnitGUID() return "player" end
 function GetLocale() return "esES" end
-function GetAddOnMetadata() return "1.3.5" end
+function GetAddOnMetadata() return "1.3.6" end
 local linkClick
 function hooksecurefunc(name, fn) if name=="SetItemRef" then linkClick=fn end end
 function ChatFrame_OpenChat(text) openedChats[#openedChats+1]=text end
@@ -134,48 +134,73 @@ local unknown="The unusual constellation will rise in the east this morning"
 local other="Please investigate that unusual constellation near tomorrow's horizon"
 local private="Please investigate an unusual astronomical phenomenon this afternoon"
 local fakeDraft={}
--- Existing behavior: incoming group, party leader, raid, raid leader, warnings, guild.
-local events={"PARTY","PARTY_LEADER","RAID","RAID_LEADER","RAID_WARNING","GUILD"}
+-- Existing behavior: incoming group, party leader, raid, raid leader, warnings; guild and officer are excluded.
+assert(filters.CHAT_MSG_GUILD==nil and filters.CHAT_MSG_OFFICER==nil)
+for _,f in ipairs(frames) do
+    assert(not f.events.CHAT_MSG_GUILD and not f.events.CHAT_MSG_OFFICER)
+end
+local beforeGuild=#packets
+for i=1,100 do
+    fire("CHAT_MSG_GUILD","Estoy en la mazmorra "..i)
+    fire("CHAT_MSG_OFFICER","Hola a todos "..i)
+end
+advance(3)
+assert(count(11)==0 and count(12)==0 and focusCount==0 and #packets==beforeGuild)
+assert(TF.IsGuildCommand("/G") and TF.IsGuildCommand("/guild") and TF.IsGuildCommand("/o") and TF.IsGuildCommand("/officer") and not TF.IsGuildCommand("/p"))
+-- A historical guild hyperlink from 1.3.5 cannot resurrect a translation.
+local oldLink = "tforever:987654:9999"
+local historical = {
+    GetNumMessages=function() return 1 end,
+    GetMessageInfo=function()
+        return "|Hplayer:Other:9999:CHAT_MSG_GUILD:|h[Other]|h: Hola |cff5fb4d6|H"..oldLink.."|h[ES]|h|r"
+    end
+}
+linkClick(oldLink,nil,nil,historical)
+advance(1)
+assert(count(11)==0 and count(5)==0 and focusCount==0)
+assert(not TF.PrepareIncoming({event="CHAT_MSG_GUILD",label="Guild",author="Other",text="Hola"}))
+local events={"PARTY","PARTY_LEADER","RAID","RAID_LEADER","RAID_WARNING"}
 for i,event in ipairs(events) do incoming(unknown,i,"CHAT_MSG_"..event) end
 -- Duplicate across chat tabs: process only once.
 incoming(unknown,1,"CHAT_MSG_PARTY")
 -- A player typing must keep the current focus. No automatic kind 5.
 focus=fakeDraft
 advance(5)
-assert(focus==fakeDraft and focusCount==0 and count(11)==6 and count(5)==0)
-assert(last(11):find("\nes\nGuild\nOther\n",1,true))
+assert(focus==fakeDraft and focusCount==0 and count(11)==5 and count(5)==0)
+assert(last(11):find("\nes\nRaid Warning\nOther\n",1,true))
 assert(#openedChats==0)
 focus=nil
 -- Whisper translation is local unless private online permission is explicit.
 incoming(private,10,"CHAT_MSG_WHISPER")
 advance(0.5)
-assert(count(11)==6 and TranslateForeverDB.onlineWhispers==false)
+assert(count(11)==5 and TranslateForeverDB.onlineWhispers==false)
 SlashCmdList.TRANSLATEFOREVER("susurros on")
 incoming(private,11,"CHAT_MSG_WHISPER")
 advance(0.8)
-assert(count(11)==7 and last(11):find("Whisper\nOther\n",1,true))
+assert(count(11)==6 and last(11):find("Whisper\nOther\n",1,true))
 -- Original sender's own message, secret text, outgoing echo: not sent to provider.
 incoming(private,12,"CHAT_MSG_WHISPER",chat,"player")
 incoming({secret=true},13,"CHAT_MSG_WHISPER")
 assert(filters.CHAT_MSG_WHISPER_INFORM==nil)
 advance(0.7)
-assert(count(11)==7 and focusCount==0)
+assert(count(11)==6 and focusCount==0)
 -- Combat retains cache and one-way online service without replay after combat.
 enter()
 TranslateForeverDB.memory={entries={["in:es:cached example"]="Ejemplo guardado"},order={"in:es:cached example"}}
 incoming("cached example",20,"CHAT_MSG_RAID")
 advance(0.4)
 assert(messages[#messages]:find("Ejemplo guardado",1,true))
+for i=1,100 do fire("CHAT_MSG_GUILD","Estoy en la hermandad "..i) end
 incoming(other,21,"CHAT_MSG_PARTY")
 advance(0.7)
-assert(count(11)==8 and focusCount==0)
+assert(count(11)==7 and focusCount==0)
 leave()
 advance(8)
-assert(count(5)==0 and count(11)==8 and focusCount==0 and #openedChats==0)
+assert(count(5)==0 and count(11)==7 and focusCount==0 and #openedChats==0)
 -- Explicit [ES] request still works and goes to the originating chat tab.
 local tabMessages={}
 local tab={AddMessage=function(_,m) tabMessages[#tabMessages+1]=m end,IsVisible=function() return true end}
-incoming(other,31,"CHAT_MSG_GUILD",tab)
+incoming(other,31,"CHAT_MSG_RAID",tab)
 advance(0.7)
 linkClick("tforever:"..TF.LinkSession..":31",nil,nil,tab)
 advance(0.2)
@@ -224,6 +249,20 @@ local function box(text,kind,name)
 end
 local send=assert(callbacks["ChatFrame.OnEditBoxPreSendText"])
 local original="Un texto astronómico largo y extremadamente improbable para este diccionario"
+-- Native guild messages must remain unchanged, in and out of combat, and
+-- must not queue any desktop requests even with translation-on-write enabled.
+local guildPackets=#packets
+for _,kind in ipairs({"GUILD","OFFICER"}) do
+    for _,inCombat in ipairs({false,true}) do
+        if inCombat then enter() end
+        local b=box(original,kind)
+        send(nil,b)
+        assert(b.text==original)
+        if inCombat then leave() end
+    end
+end
+advance(2)
+assert(#packets==guildPackets and not TF.ChatPending())
 local outgoing=box(original,"WHISPER","Nombre Apellido")
 send(nil,outgoing)
 assert(outgoing.text=="")
@@ -262,7 +301,7 @@ advance(1)
 local newer="An extraordinary unfamiliar astronomical event is expected in autumn"
 local nativeTab={}
 local frame={AddMessage=function(_,m) nativeTab[#nativeTab+1]=m end,IsVisible=function() return true end}
-incoming(newer,300,"CHAT_MSG_GUILD",frame)
+incoming(newer,300,"CHAT_MSG_RAID",frame)
 advance(5)
 assert(focus==nil and count(12)==0)
 -- The user stops moving: a short authorization opens automatically.
@@ -284,7 +323,7 @@ assert(focus==nil and TF.activeKind~=12)
 assert(nativeTab[#nativeTab]:find("Traduccion automatica",1,true))
 -- Unanswered grant releases the keyboard in under 0.6 seconds.
 local newer2=newer.." with ice crystals"
-incoming(newer2,301,"CHAT_MSG_GUILD",frame)
+incoming(newer2,301,"CHAT_MSG_RAID",frame)
 untilGrant()
 local stale=last(12)
 advance(0.65)
@@ -313,4 +352,4 @@ TF.SetSetting("onlineConsent",true)
 speed=0
 advance(6)
 assert(count(12)==c0 and focus==nil)
-print("PASS: incoming preparation without focus while moving/combat, manual link, grant success/expiry/movement cancel, stale marker, consent, whisper routing")
+print("PASS: guild/officer excluded, historical links, incoming preparation without focus while moving/combat, manual link, grant success/expiry/movement cancel, stale marker, consent, whisper routing")

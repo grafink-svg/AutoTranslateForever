@@ -2,7 +2,7 @@
 
 [English installation guide](INSTALL_EN.md)
 
-**Versión 1.3.5 (Beta)** · WoW Forever Classic Plus · Cliente objetivo 1.60.1 (71346), interfaz 16001.
+**Addon 1.3.6 (Beta) · Windows 1.3.5** · WoW Forever Classic Plus · Cliente objetivo 1.60.1 (71346), interfaz 16001.
 
 > **IMPORTANTE:** AutoTranslate Forever consta de un addon para WoW y una aplicación complementaria portátil para Windows de 64 bits. La traducción en línea necesita la aplicación de Windows. Puedes activar su inicio automático una sola vez (sección 5). Instalar el addon desde CurseForge no instala ni inicia el programa de Windows.
 
@@ -10,7 +10,7 @@
 
 En [GitHub Releases](https://github.com/grafink-svg/AutoTranslateForever/releases) encontrarás:
 
-- `AutoTranslate_Forever_Addon_1.3.5.zip`: addon del juego. Si ya lo instalaste desde CurseForge, no necesitas instalarlo otra vez.
+- `AutoTranslate_Forever_Addon_1.3.6.zip`: addon del juego. Si ya lo instalaste desde CurseForge, no necesitas instalarlo otra vez.
 - `AutoTranslate_Forever_Windows_1.3.5.zip`: aplicación complementaria para Windows.
 - `SHA256SUMS.txt`: sumas de comprobación de los ZIP.
 
@@ -94,7 +94,8 @@ El monitor es opcional, solo para el usuario actual, sin permisos de administrad
 
 ## 6. Uso básico dentro del juego
 
-- La traducción automática entrante cubre grupo, banda, hermandad y susurros, incluidos líderes y avisos. Para susurros automáticos en línea, activa también «Susurros automáticos en línea» en Ajustes o escribe /tf susurros on.
+- Hermandad y oficiales no se traducen en el addon. Sus mensajes permanecen originales.
+- La traducción automática entrante cubre grupo, banda y susurros, incluidos líderes y avisos. Para susurros automáticos en línea, activa también «Susurros automáticos en línea» en Ajustes o escribe /tf susurros on.
 - En instalaciones nuevas, **Enter** traduce lo que escribes y **Mayús + Enter** envía el mensaje original. Puedes cambiar este comportamiento en Ajustes; tus preferencias anteriores se conservan.
 - Puedes recuperar la ventana de Windows mediante el botón Windows del chat o pulsando con el botón derecho en el icono del minimapa.
 - Las traducciones en línea se preparan en Windows sin usar el teclado. El resultado se muestra en su ventana y vuelve automáticamente al chat cuando el personaje permanece quieto, fuera de combate y sin un cuadro de texto abierto. La autorización de retorno dura como máximo 0,55 segundos por intento (hasta tres intentos por mensaje, separados); si se inicia movimiento o combate, se cancela. Puede perderse una pulsación si coincide con esa ventana breve: el retorno usa el portapapeles y el teclado del cliente. Mientras corres o combates, Windows muestra las traducciones en línea y el chat muestra las locales; no se intenta devolver texto al chat en movimiento o combate. El cliente puede ocultar mensajes que no pueden traducirse.
@@ -139,7 +140,7 @@ Si el destino existe, guarda una copia antes. No mezcles ambos archivos. Para un
 - [Comunicar un problema](https://github.com/grafink-svg/AutoTranslateForever/issues)
 - [Aviso de privacidad](PRIVACIDAD.md)
 
-La traducción en línea puede enviar textos a Google Translate o al proveedor elegido (Google puede actuar como respaldo). No compartas mensajes privados sin permiso ni publiques claves API, configuraciones, capturas o registros sin revisarlos. La versión 1.3.5 es beta: preparación y retorno automático corto han pasado pruebas simuladas; falta la prueba real en WoW y Windows. En 1.3.3, se ha probado la recuperación de combate en una simulación Lua. El mantenedor ha confirmado que la traducción funciona durante el combate y que el traductor se inicia automáticamente al abrir WoW, incluso después de cerrarlo manualmente o apagar y volver a iniciar el equipo; la versión Windows 1.3.5 añade la capa de devolución automática al motor existente. Para esta beta es obligatorio actualizar ambos ZIP.
+La traducción en línea puede enviar textos a Google Translate o al proveedor elegido (Google puede actuar como respaldo). No compartas mensajes privados sin permiso ni publiques claves API, configuraciones, capturas o registros sin revisarlos. La versión 1.3.5 ha superado las pruebas simuladas de preparación y retorno automático corto. El mantenedor ha probado la versión en su instalación de WoW Forever y Windows: durante el combate, la devolución de mensajes puede aplazarse y después reanudarse; no observó problemas de movimiento ni de habilidades durante las pruebas realizadas. Esto no garantiza el comportamiento en todas las situaciones. En 1.3.3, se ha probado la recuperación de combate en una simulación Lua. El mantenedor ha confirmado que la traducción funciona durante el combate y que el traductor se inicia automáticamente al abrir WoW, incluso después de cerrarlo manualmente o apagar y volver a iniciar el equipo; la versión Windows 1.3.5 añade la capa de devolución automática al motor existente. Para el addon 1.3.6 basta con conservar Windows 1.3.5. La exclusión de hermandad y oficiales pasó las pruebas simuladas; falta probarla en el juego real.
 
 **Mantenimiento:** grafink-svg (GitHub) / o0_loko_0o (CurseForge).  
 Edición independiente basada en TranslateForever, de PlusWorks Studio (MIT). No afiliada a PlusWorks Studio ni a Blizzard.

@@ -5,7 +5,8 @@ Para dejar de enviar nuevos textos, desmarca la opción o usa `/tf privacidad of
 Las solicitudes ya entregadas al programa o al proveedor pueden terminar.
 
 ## Qué se procesa
-- Chat del grupo, banda y hermandad, incluyendo mensajes del líder y avisos de banda.
+- Chat del grupo y banda, incluyendo mensajes del líder y avisos de banda.
+- Desde 1.3.6 el addon no procesa el chat de hermandad ni de oficiales. El texto introducido voluntariamente en Windows sigue siendo una función manual independiente.
 - Susurros entrantes: procesamiento local por defecto. El envío automático al proveedor requiere, además de la autorización general, activar «Susurros automáticos en línea» (o /tf susurros on). Un clic deliberado en su etiqueta también puede solicitar una traducción en línea si el permiso general está activo. El addon 1.3.4 no añade las traducciones entrantes privadas manuales a su memoria persistente.
 - Mensajes que el usuario solicita traducir, incluidas traducciones salientes
   y textos de misiones. El autor/canal puede aparecer en el puente y sus
