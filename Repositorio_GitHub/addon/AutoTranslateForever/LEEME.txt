@@ -1,4 +1,4 @@
-AUTOTRANSLATE FOREVER 1.3.2 — BETA
+AUTOTRANSLATE FOREVER 1.3.5 — BETA
 Cliente objetivo: WoW Forever 1.60.1 (71346; interfaz 16001).
 Edición independiente de TranslateForever (PlusWorks Studio, licencia MIT).
 
@@ -11,9 +11,10 @@ INSTALACIÓN NUEVA
 4. Descarga manualmente AutoTranslate Forever Windows desde la página de
    versiones: https://github.com/grafink-svg/AutoTranslateForever/releases
    El ZIP de WoW no lo incluye.
-5. Reutiliza el programa de Windows 1.3.0 (no es necesario actualizarlo).
-   Extrae el programa completo a otra carpeta, conservando _internal y Art junto
-   al ejecutable. Ejecuta AutoTranslateForever.exe y abre WoW.
+5. Para el nuevo inicio automático, descarga Windows 1.3.5. Extrae todo
+   el ZIP en una carpeta permanente. Ejecuta Inicio_automatico.vbs una vez
+   y acepta si deseas que el traductor se abra con WoW. También puedes abrir
+   AutoTranslateForever.exe manualmente. El addon no ejecuta programas de Windows.
 6. Al iniciar el juego por primera vez, el addon muestra un aviso de privacidad.
    Elige «Autorizar» solo si aceptas el envío de textos al traductor externo,
    o «Solo local» para usar el diccionario. La elección se guarda.
@@ -38,7 +39,8 @@ La autorización en línea se solicita si no hay una decisión guardada. Un perm
 ya aceptado se conserva; una decisión guardada de usar solo local también.
 
 FUNCIONES Y PRIVACIDAD
-- Traducción automática en grupo, líder, banda, líder y avisos, cuando la autorizas.
+- Traducción automática en grupo, banda, hermandad y susurros. Para autorizar
+  susurros automáticos en línea: /tf susurros on.
 - El texto original está disponible mediante la etiqueta del idioma.
 - Mensajes rápidos, diccionario local, memoria y traducción de misiones.
 - En línea, el puente para Windows lee los datos que muestra el addon en una
@@ -53,10 +55,8 @@ FUNCIONES Y PRIVACIDAD
 - El programa externo puede usar el portapapeles, atajos y automatización de
   teclado para su función de traducción. No es un addon que juegue por ti.
   Consulta las normas de tu servidor antes de usarlo, especialmente el envío de teclas.
-  En combate, el addon mantiene el bloqueo del receptor de teclado; si el cliente
-  permite leer el chat, puede mostrarse la traducción en Windows como alternativa.
-  No se eluden restricciones del cliente. El retorno dentro del juego durante
-  combate no está garantizado.
+  Las traducciones en línea se preparan en Windows sin usar el teclado. El resultado se muestra en su ventana y vuelve automáticamente al chat cuando el personaje permanece quieto, fuera de combate y sin un cuadro de texto abierto. La autorización de retorno dura como máximo 0,55 segundos por intento (hasta tres intentos por mensaje, separados); si se inicia movimiento o combate, se cancela. Puede perderse una pulsación si coincide con esa ventana breve: el retorno usa el portapapeles y el teclado del cliente. Mientras corres o combates, Windows muestra las traducciones en línea y el chat muestra las locales; no se intenta devolver texto al chat en movimiento o combate. El cliente puede ocultar mensajes que no pueden traducirse.
+  Actualiza simultáneamente el addon y Windows a 1.3.5.
 
 COMANDOS
 /tf                    Ventana principal
@@ -66,6 +66,8 @@ COMANDOS
 /tf privacidad off     Volver al modo local
 /tf test               Probar la conexión (prueba unidireccional sin autorización)
 /tf diagnostico        Contadores de traducción por canal, sin textos de chat
+/tf susurros on/off    Autorizar/desactivar susurros automáticos en línea
+/tf recuperar          Restaurar voluntariamente un borrador de envío
 /tf rueda              Rueda
 /tf diccionario        Diccionario local
 /tf lang es            Interfaz en español
@@ -105,4 +107,38 @@ NOVEDADES 1.3.2
 Se verificaron cinco escenarios simulados: primera instalación/aceptación,
 rechazo, migración con permiso previo, rechazo guardado y actualización
 con preferencia de escritura desactivada. Falta prueba real del aviso.
-No requiere otra versión de Windows.
+La beta 1.3.2 no requería otra versión del ejecutable.
+
+NOVEDADES 1.3.3
+- Libera el receptor si comienza un combate; cancela reintentos de teclado
+  pendientes sin marcar al puente como desconectado. No puede retirar una
+  acción ya recibida por Windows.
+- Memoria y diccionario permanecen activos para mensajes legibles. Traducción
+  en Windows durante combate y recuperación de hasta 40 mensajes recientes
+  (máximo 10 minutos) después, cuando el cliente y el puente lo permitan.
+  Esto puede repetir una consulta en línea. El chat oculto no se lee.
+- Control mostrar/ocultar más robusto y comprobación de reconexión al pulsar
+  el icono. El monitor de Windows es voluntario, requiere activación una vez.
+- Pruebas simuladas Lua satisfactorias. El mantenedor confirmó en WoW Forever
+  real que la traducción al escribir en combate funciona sin problemas y
+  que Windows inicia el traductor al abrir WoW, incluso tras cerrarlo
+  manualmente o apagar y volver a iniciar el equipo (28/12/2026).
+
+
+NOVEDADES 1.3.4 (31/12/2026)
+- Recepción automática sin captura del teclado en todos los canales compatibles.
+- Grupo, banda, hermandad y susurros. Las traducciones en línea automáticas
+  aparecen en Windows; retorno al juego mediante clic en [ES] fuera de combate.
+- Los susurros automáticos en línea requieren permiso separado; /tf susurros on.
+- Susurros salientes conservan /w o /cw y su destinatario; en combate se usa
+  traducción local o portapapeles. Si falla el envío, /tf recuperar; no se
+  abre el chat por un tiempo de espera, ni se reintenta automáticamente.
+- Windows 1.3.3 permanece intacto (ejecutable 1.3.2).
+- Pruebas simuladas Lua satisfactorias. Pendiente probar esta beta en el juego real.
+
+NOVEDADES 1.3.5 (31/12/2026)
+- Preparación en línea sin foco; retorno automático breve al chat cuando el
+  personaje está quieto y fuera de combate, previa autorización visible.
+- No se devuelven traducciones por teclado durante movimiento o combate.
+- Ambos ZIP 1.3.5 son necesarios. La capa nueva usa el motor existente.
+- Pruebas simuladas Lua y Python superadas; pendiente confirmar en el cliente real.

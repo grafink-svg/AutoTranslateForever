@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: AutoTranslate Forever
-## Notes: Traducción para grupo y banda; modo local y puente de Windows para traducción en línea. /tf
-## Notes-esES: Traducción de grupo y banda. Puente de Windows opcional para traducción en línea. /tf
-## Version: 1.3.2
+## Notes: Traducción para grupo, banda, hermandad y susurros; modo local y puente de Windows para traducción en línea. /tf
+## Notes-esES: Traducción de grupo, banda, hermandad y susurros. Puente de Windows opcional para traducción en línea. /tf
+## Version: 1.3.5
 ## Author: o0_loko_0o (grafink-svg) - basado en el trabajo de PlusWorks Studio
 ## X-License: MIT
 ## X-Website: https://github.com/grafink-svg/AutoTranslateForever

@@ -56,8 +56,18 @@ local KIND_APP_TOGGLE = 6        -- masaüstü penceresini göster/gizle
 local KIND_TYPE = 7              -- "satır": köprü sohbet kutusunu açıp satırı yazar ve gönderir (çeviri yok)
 local KIND_PART = 8              -- "no\nsıra\ntoplam\nparça": tek kareye sığmayan isteğin bir parçası;
                                  -- köprü parçaları birleştirip KIND_REQUEST gibi işler (görev çevirisi)
+local KIND_PREPARE, KIND_GRANT = 11, 12 -- asynchronous incoming preparation and short idle delivery grant
 local KIND_LANGS = 9             -- "benim dilim\noyun dili": dilleri eklenti seçer, köprü kendi ayarını buna
                                  -- göre düzeltir (eski köprü bu türü tanımaz, kareyi okumadan atlar)
+-- Never publish new requests that ask the desktop to inject keys in combat.
+function TF.InCombat()
+    return InCombatLockdown and InCombatLockdown() and true or false
+end
+
+function TF.KeyboardKind(kind)
+    return kind == KIND_REQUEST or kind == KIND_PART or kind == KIND_OUTGOING_AUTO or kind == KIND_TYPE or kind == KIND_GRANT
+end
+
 local LANGS_FLAG = "L"           -- istek numarasının sonunda ("12L"): yanıtta iki dil de yazılsın, "[[TF:12L:tr>ru]]"
 
 local RETURN_MARK = "[[TF:"            -- "[[TF:no]]çeviri": alıcı kutusuna dönen yanıt
@@ -199,6 +209,7 @@ local textures = {}
 local queue = {}
 local remaining = 0
 local seq = 0
+TF.activeKind = nil
 
 -- Kareyi, UI ölçeği ne olursa olsun 1 birim = 1 fiziksel piksel olacak şekilde yerleştirir.
 local function Layout()
@@ -244,10 +255,17 @@ end
 
 local function ShowNext()
     local item = table.remove(queue, 1)
+    while item and TF.InCombat() and TF.KeyboardKind(item.kind) do
+        item = table.remove(queue, 1)
+    end
     if not item then
+        TF.activeKind = nil
+        TF.activePrivate = nil
         bridge:Hide()
         return
     end
+    TF.activeKind = item.kind
+    TF.activePrivate = item.private
     Paint(bridge, textures, item.cells, COLS, CELL)
     remaining = item.hold
     bridge:Show()
@@ -256,21 +274,27 @@ end
 
 bridge:SetScript("OnUpdate", function(_, elapsed)
     remaining = remaining - elapsed
-    if remaining <= 0 then ShowNext() end
+    if TF.activeKind == KIND_GRANT and TF.CheckAutoGrant then
+        TF.CheckAutoGrant(remaining <= 0)
+    elseif remaining <= 0 then
+        ShowNext()
+    end
 end)
 
 -- hold verilirse (tanılama karesi) kare o kadar, yoksa HOLD kadar ekranda kalır.
-local function SendToApp(kind, payload, hold)
+local function SendToApp(kind, payload, hold, private)
+    if TF.InCombat() and TF.KeyboardKind(kind) then return false end
     -- Only non-personal diagnostics, language codes and window controls may pass
     -- without consent. All user text (including ready lines) is gated.
     if not OnlineAllowed() and kind ~= KIND_PING and kind ~= KIND_APP_TOGGLE
         and kind ~= KIND_LANGS then return false end
     seq = seq % 255 + 1
-    queue[#queue + 1] = { cells = Encode(kind, seq, Utf8Cut(payload, MAX_PAYLOAD)), hold = hold or HOLD }
+    queue[#queue + 1] = { kind = kind, cells = Encode(kind, seq, Utf8Cut(payload, MAX_PAYLOAD)), hold = hold or HOLD, private = private }
     if not bridge:IsShown() then
         Layout()
         ShowNext()
     end
+    return true
 end
 
 -- Bir karenin en çok ne kadar ekranda kalacağı (istek bekleme süreleri için).
@@ -714,7 +738,7 @@ local function LocaleLanguage()
 end
 
 local function ReleaseReceiver()
-    if pendingCount > 0 then return end
+    if pendingCount > 0 or TF.autoGrant then return end
     receiver:SetText("")
     receiver:ClearFocus()
     receiver:Hide()
@@ -746,27 +770,52 @@ local function HandleReturn(text)
     return true
 end
 
-local function CancelAll()
-    for id in pairs(pending) do Resolve(id, nil) end
+local function CancelAll(why)
+    local ids = {}
+    for id in pairs(pending) do ids[#ids + 1] = id end
+    for _, id in ipairs(ids) do Safe(Resolve)(id, nil, why) end
 end
 
 receiver:SetScript("OnEnterPressed", Safe(function(self)
     local text = self:GetText()
     self:SetText("")
+    if TF.HandleAutoReturn and TF.HandleAutoReturn(text) then return end
+    if TF.autoGrant and TF.CancelAutoGrant then TF.CancelAutoGrant() end
     if not HandleReturn(text) then CancelAll() end      -- kullanıcı Enter'a bastı: beklemeyi bırak
 end))
-receiver:SetScript("OnEscapePressed", CancelAll)
+receiver:SetScript("OnEscapePressed", function()
+    if TF.CancelAutoGrant then TF.CancelAutoGrant() end
+    CancelAll()
+end)
+receiver:SetScript("OnKeyDown", function(_, key)
+    if not TF.autoGrant then return end
+    -- Allow only the bridge's Ctrl+A, Ctrl+V and Enter sequence. Ordinary
+    -- movement/typing immediately withdraws the visible authorization.
+    local ctrl = IsControlKeyDown and IsControlKeyDown()
+    if key == "ENTER" or key == "LCTRL" or key == "RCTRL" or key == "CTRL" or
+        (ctrl and (key == "A" or key == "V")) then return end
+    if TF.CancelAutoGrant then TF.CancelAutoGrant() end
+end)
+receiver:SetScript("OnEditFocusLost", function()
+    if TF.autoGrant and TF.CancelAutoGrant then TF.CancelAutoGrant() end
+end)
 receiver:SetScript("OnTextChanged", function(self, userInput)
     if not userInput then return end                    -- klavyeden yazılan tek harfler yutulur
     local text = self:GetText()
-    if text ~= "" and CharCount(text) <= 1 then self:SetText("") end
+    if TF.autoGrant and not IsSecret(text) and type(text) == "string" and text ~= ""
+        and not text:find("[[TFA:", 1, true) then
+        TF.CancelAutoGrant()
+        return
+    end
+    if not IsSecret(text) and type(text) == "string" and text ~= "" and CharCount(text) <= 1 then self:SetText("") end
 end)
 
 -- Çeviriyi oyuna geri almak şu an mümkün mü? (Klavye odağını kısa süre alıcı kutusu tutar.)
 -- Olmuyorsa ikinci değer nedenini söyler; köprü az önce yanıt vermediyse üçüncü değer "down" olur.
 local function CanReturn()
     if not (DB and DB.autosend) then return false, T("tuş gönderimi kapalı") end
-    if InCombatLockdown and InCombatLockdown() then return false, T("savaştasınız") end   -- savaşta tuşları kilitleme
+    if TF.InCombat() then return false, T("savaştasınız"), "combat" end
+    if pendingCount > 0 or TF.autoGrant or (TF.ChatPending and TF.ChatPending()) then return false, T("ATF_AUTO_BUSY"), "busy" end
     if BridgeKnownDown() then return false, T("köprü az önce yanıt vermedi"), "down" end
     local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
     if IsSecret(focus) or (focus ~= nil and focus ~= receiver) then return false, T("bir yazı kutusu açık") end
@@ -785,6 +834,8 @@ function TF.Request(target, meta, text, callback)
     local id = lastRequest
     pending[id] = callback
     pendingCount = pendingCount + 1
+    local backlog = bridge:IsShown() and math.max(0, remaining) or 0
+    for _, item in ipairs(queue) do backlog = backlog + item.hold end
     local wait = RETURN_WAIT
     local wid = id .. LANGS_FLAG                     -- yeni köprü yanıtta iki dili de yazar
     if target == "quest" then
@@ -800,16 +851,20 @@ function TF.Request(target, meta, text, callback)
         -- tek kaçan kare köprüyü bir dakikalığına "kapalı" saydırmasın. Köprü çeviriyi yapıştırmaya
         -- başladıysa (alıcıda yazı var) ya da alıcı odağı kaybettiyse yinelenmez. İşaretli kareyi
         -- köprü, ilkini zaten aldıysa atlar.
-        C_Timer.After(RETRY_AT, function()
-            if not OnlineAllowed() or pending[id] ~= callback or not receiver:HasFocus() or receiver:GetText() ~= "" then return end
+        C_Timer.After(backlog + RETRY_AT, function()
+            if TF.InCombat() or not OnlineAllowed() or pending[id] ~= callback or not receiver:HasFocus() or receiver:GetText() ~= "" then return end
             SendToApp(KIND_REQUEST, wid .. "\n" .. wire .. "\n" .. RETRY_MARK .. meta .. rest, OUT_HOLD)
         end)
     end
     receiver:Show()
     receiver:SetText("")
     receiver:SetFocus()
-    C_Timer.After(wait, function()
-        if pending[id] then
+    C_Timer.After(backlog + wait, function()
+        if pending[id] == callback then
+            if TF.InCombat() then
+                Resolve(id, nil, "combat")
+                return
+            end
             -- Yanıt neden gelmedi? Alıcı kutusu odağı kaybettiyse ya da içinde yarım metin kaldıysa belli olur.
             local text = receiver:GetText()
             local focused = receiver:HasFocus()
@@ -859,7 +914,7 @@ local function Stats(event)
     return autoStats[event]
 end
 function TF.AutoDiagnostic()
-    local names = {"PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER", "RAID_WARNING"}
+    local names = {"PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER", "RAID_WARNING", "GUILD", "WHISPER"}
     PrintChat(T("ATF_DIAG_HEADER"))
     for _, name in ipairs(names) do
         local d = Stats("CHAT_MSG_" .. name)
@@ -887,6 +942,7 @@ local function Remember(lineID, event, msg, author, channelName, foreign)
         author = Utf8Cut(Clean(type(author) == "string" and author or ""), 40),
         text = Utf8Cut(Clean(msg), 255),
         foreign = foreign,
+        private = kind == "WHISPER",
     }
     order[#order + 1] = lineID
     if #order > STORE_LIMIT then store[table.remove(order, 1)] = nil end
@@ -954,11 +1010,11 @@ local function MessageFilter(chatFrame, event, msg, author, ...)
 end
 
 -- Gelen mesajın çevrimdışı çevirisini sohbete yazar.
-local function ShowOffline(m, chatFrame)
+local function ShowOffline(m, chatFrame, quiet)
     if not TF.Offline then return end
     local my = DB.offlineMy
     if not TF.Offline.IS_LANG[my] then
-        Print(TF.LanguageName(my) .. T(" çevrimdışı sözlükte yok; gelen mesajlar yalnızca masaüstü programıyla çevrilir."))
+        if not quiet then Print(TF.LanguageName(my) .. T(" çevrimdışı sözlükte yok; gelen mesajlar yalnızca masaüstü programıyla çevrilir.")) end
         return
     end
     local result, from, _, why, glosses, loose = TF.Offline.Incoming(m.text, my)
@@ -971,8 +1027,10 @@ local function ShowOffline(m, chatFrame)
         note = T("çevrimdışı, sözcükler")
     end
     if not result then
-        Print(why == "same" and T("Bu mesaj zaten sizin dilinizde görünüyor.")
-            or T("Çevrimdışı sözlükte bu mesajın karşılığı yok."))
+        if not quiet then
+            Print(why == "same" and T("Bu mesaj zaten sizin dilinizde görünüyor.")
+                or T("Çevrimdışı sözlükte bu mesajın karşılığı yok."))
+        end
         return
     end
     result = Escape(result)
@@ -980,6 +1038,7 @@ local function ShowOffline(m, chatFrame)
     local target = (type(chatFrame) == "table" and chatFrame.AddMessage) and chatFrame or DEFAULT_CHAT_FRAME
     target:AddMessage("|cff5fb4d6[" .. my:upper() .. "]|r |cffffd100" .. Escape(m.author) .. ":|r " .. result
         .. " |cff999999(" .. note .. " " .. from:upper() .. ">" .. my:upper() .. ")|r")
+    return true
 end
 
 -- Gelen mesajın (köprünün, bellekteki ya da sözlükteki) çevirisini sohbete yazar. note: "bellek",
@@ -1003,6 +1062,7 @@ local function ParseChatLine(line)
     local author = shown and Clean(shown):gsub("^%[(.*)%]$", "%1") or ""
     return {
         label = Utf8Cut(LABELS[kind] or T("Sohbet"), 40),
+        private = kind == "WHISPER",
         author = Utf8Cut(author, 40),
         text = Utf8Cut(Clean(body), 255),
     }
@@ -1028,78 +1088,247 @@ local function FromChatLine(chatFrame, needle)
     end
 end
 
-local function TranslateIncoming(m, chatFrame, automatic, forceDesktop)
+-- Automatic translation is prepared in Windows without keyboard input.
+-- Only when idle outside combat may a short, visibly authorized return occur.
+local function DesktopIncoming(m)
+    -- Avoid growing the visual bridge queue indefinitely during a burst.
+    if #queue >= 40 then return false end
+    return SendToApp(KIND_INCOMING, m.label .. "\n" .. m.author .. "\n" .. m.text, nil, m.private)
+end
+
+do
+local returns, returnTimer, serial, idleSince = {}, false, 0, nil
+TF.returnQueue = returns
+function TF.ResetAutoIdle() idleSince = nil end
+local grantSession = SESSION .. tostring(math.floor(GetTime() * 1000))
+local GRANT_HOLD = 0.55
+local RETURN_POLL = 0.20
+local PumpReturns
+
+local function ScheduleReturns()
+    if returnTimer or #returns == 0 then return end
+    returnTimer = true
+    C_Timer.After(RETURN_POLL, Safe(function()
+        returnTimer = false
+        PumpReturns()
+    end))
+end
+
+local function Stationary()
+    -- Fail safe if the client doesn't provide a readable movement speed.
+    if TF.InCombat() or type(GetUnitSpeed) ~= "function" then return false end
+    if type(IsPlayerMoving) == "function" then
+        local okMove, moving = pcall(IsPlayerMoving)
+        if not okMove or IsSecret(moving) or moving then return false end
+    end
+    local ok, speed = pcall(GetUnitSpeed, "player")
+    return ok and not IsSecret(speed) and type(speed) == "number" and speed == 0
+end
+
+function TF.CancelAutoGrant()
+    local item = TF.autoGrant
+    if not item then return end
+    TF.autoGrant = nil
+    if TF.activeKind == KIND_GRANT then
+        TF.activeKind, TF.activePrivate = nil, nil
+        bridge:Hide()
+        if #queue > 0 then ShowNext() end
+    end
+    ReleaseReceiver()
+    item.nextAt = GetTime() + 4
+    idleSince = nil
+    ScheduleReturns()
+end
+
+function TF.CheckAutoGrant(expired)
+    local item = TF.autoGrant
+    if expired or not item or not Stationary() or not receiver:HasFocus()
+        or not OnlineAllowed() or DB.offlineAlways or not DB.autosend
+        or item.lang ~= DB.offlineMy
+        or (item.message.private and not DB.onlineWhispers) then
+        if item then TF.CancelAutoGrant() elseif TF.activeKind == KIND_GRANT then ShowNext() end
+    end
+end
+
+function TF.HandleAutoReturn(text)
+    if type(text) ~= "string" or not text:find("[[TFA:", 1, true) then return false end
+    local token, result = text:match("^%[%[TFA:([%d%-]+)%]%](.*)$")
+    local item = TF.autoGrant
+    -- Stale or misplaced result markers are always consumed, never sent.
+    if not token or not item or token ~= item.token or not Stationary()
+        or not OnlineAllowed() or DB.offlineAlways or not DB.autosend
+        or item.lang ~= DB.offlineMy
+        or (item.message.private and not DB.onlineWhispers) then return true end
+    local m = item.message
+    m.autoState = "done"
+    TF.CancelAutoGrant()
+    if result ~= "" then
+        if not m.private then MemoryPut("in", m.text, result) end
+        Stats(m.event).returned = Stats(m.event).returned + 1
+        BridgeUp()
+        ShowResult(m, result, m.chatFrame)
+    end
+    return true
+end
+
+PumpReturns = function()
+    local now = GetTime()
+    for i = #returns, 1, -1 do
+        local item = returns[i]
+        if item ~= TF.autoGrant and (item.message.autoState ~= "prepared" or now - item.at > 75
+            or item.attempts >= 3 or not OnlineAllowed() or DB.offlineAlways
+            or item.lang ~= DB.offlineMy or not item.message.onlineAtArrival
+            or (item.message.private and not DB.onlineWhispers)) then
+            if item.message.autoState == "prepared" then item.message.autoState = "done" end
+            table.remove(returns, i)
+        end
+    end
+    if #returns == 0 then idleSince = nil return end
+    local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+    local idle = Stationary() and not IsSecret(focus) and focus == nil and pendingCount == 0
+        and not (TF.ChatPending and TF.ChatPending()) and DB.autosend and not TF.autoGrant
+    if not idle then
+        idleSince = nil
+    else
+        idleSince = idleSince or now
+        if now - idleSince >= 0.7 and #queue == 0 and not bridge:IsShown() then
+            local item
+            for _, candidate in ipairs(returns) do
+                if now >= candidate.nextAt then item = candidate break end
+            end
+            if item then
+                item.attempts = item.attempts + 1
+                TF.autoGrant = item
+                receiver:Show()
+                receiver:SetText("")
+                receiver:SetFocus()
+                if not receiver:HasFocus() or not SendToApp(KIND_GRANT, item.token, GRANT_HOLD, item.message.private) then
+                    TF.CancelAutoGrant()
+                else
+                    Stats(item.message.event).online = Stats(item.message.event).online + 1
+                end
+            end
+        end
+    end
+    ScheduleReturns()
+end
+
+function TF.PrepareIncoming(m)
+    if #queue >= 40 then return false end
+    serial = serial + 1
+    local token = grantSession .. "-" .. serial
+    local lang = DB.offlineMy or DB.bridgeMy or "es"
+    local payload = token .. "\n" .. lang .. "\n" .. m.label .. "\n" .. m.author .. "\n" .. m.text
+    if not SendToApp(KIND_PREPARE, payload, 0.65, m.private) then return false end
+    if #returns >= 40 then
+        local idx = returns[1] == TF.autoGrant and 2 or 1
+        local old = table.remove(returns, idx)
+        if old then old.message.autoState = "done" end
+    end
+    local delay = 2.5
+    for _, q in ipairs(queue) do delay = delay + q.hold end
+    returns[#returns+1] = {token=token, lang=lang, message=m, at=GetTime(), nextAt=GetTime()+delay, attempts=0}
+    m.autoState = "prepared"
+    ScheduleReturns()
+    return true
+end
+
+end -- automatic return scope
+
+local function TranslateIncoming(m, chatFrame, automatic)
     local stats = Stats(m.event)
-    local function Target()
-        if automatic then return m.manualFrame or chatFrame or m.chatFrame end
-        return chatFrame or m.chatFrame
-    end
-    local function Finish()
+    local target = chatFrame or m.chatFrame
+    local function Finish(status)
         if automatic then m.autoState = "done" end
-    end
-    if m.foreign then                                -- bilinmeyen oyun dili: çevrilecek asıl yazı yok
-        Print(T("Bu mesaj ") .. Escape(m.foreign)
-            .. T(" dilinde. Karakteriniz bu dili bilmediği için oyun asıl yazıyı göstermiyor; çevrilemez."))
-        Finish()
+        if status then Fire("translation", m, Escape(status)) end
         return true
+    end
+    if m.foreign then
+        if not automatic then
+            Print(T("Bu mesaj ") .. Escape(m.foreign)
+                .. T(" dilinde. Karakteriniz bu dili bilmediği için oyun asıl yazıyı göstermiyor; çevrilemez."))
+        end
+        return Finish()
     end
     Fire("original", m)
-    if OfflineAlways() or (automatic and not m.onlineAtArrival) then
-        ShowOffline(m, Target())
-        stats.localResult = stats.localResult + 1
-        Finish()
-        return true
+
+    -- Cached and dictionary results need no keyboard or external provider.
+    local localOnly = OfflineAlways() or (automatic and
+        (not m.onlineAtArrival or (m.private and not DB.onlineWhispers)))
+    if localOnly then
+        if ShowOffline(m, target, automatic) then
+            stats.localResult = stats.localResult + 1
+            return Finish()
+        end
+        return Finish(T("ATF_AUTO_LOCAL"))
     end
-    -- Daha önce çevrilmiş mesaj ya da sözlük cümlesi: servise sorulmaz
     local known = MemoryGet("in", m.text)
     if known then
-        ShowResult(m, known, Target(), T("bellek"))
+        ShowResult(m, known, target, T("bellek"))
         stats.localResult = stats.localResult + 1
-        Finish()
-        return true
+        return Finish()
     end
     known = PhraseToMine(m.text)
     if known then
-        ShowResult(m, known, Target(), T("sözlük"))
+        ShowResult(m, known, target, T("sözlük"))
         stats.localResult = stats.localResult + 1
-        Finish()
-        return true
+        return Finish()
     end
 
-    local sent, reason, code
-    if automatic and forceDesktop then
-        sent, reason = false, T("ATF_AUTO_BUSY")
-    else
-        sent, reason, code = TF.Request("my", "[" .. m.label .. "] " .. m.author, m.text, function(result, why)
-        Finish()
+    if automatic then
+        -- A complete local dictionary result is preferable to a delayed
+        -- provider result. Partial word lists are not passed off as sentences.
+        local my = MyLanguage()
+        if my then
+            local result, from, coverage, _, _, loose = TF.Offline.Incoming(m.text, my)
+            if result and from ~= my and coverage == 1 and TF.Offline.Whole(loose) then
+                ShowResult(m, result, target, T("sözlük"))
+                stats.localResult = stats.localResult + 1
+                return Finish()
+            end
+        end
+        if TF.PrepareIncoming(m) then
+            stats.desktop = stats.desktop + 1
+            Fire("translation", m, Escape(T("ATF_AUTO_PREPARING")))
+            return true
+        end
+        stats.failed = stats.failed + 1
+        return Finish(T("ATF_AUTO_LOCAL"))
+    end
+
+    -- Only an intentional click on the language marker can request return
+    -- into the game's chat frame. CanReturn still refuses combat/open drafts.
+    local sent, reason, code = TF.Request("my", "[" .. m.label .. "] " .. m.author, m.text, function(result, why)
         if not result then
             stats.failed = stats.failed + 1
             if why == "consent" then return end
-            if why == "nobridge" then        -- köprü hiç yok (bu söylendi): sözlükle çevrilir
-                ShowOffline(m, Target())
+            if why == "combat" or why == "nobridge" then
+                if why == "combat" and OnlineAllowed() and DesktopIncoming(m) then
+                    stats.desktop = stats.desktop + 1
+                else
+                    ShowOffline(m, target)
+                end
             else
                 Print(T("Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)"))
             end
             return
         end
-        MemoryPut("in", m.text, result)
+        -- Avoid persisting the content of private incoming messages in SavedVariables.
+        if not m.private then MemoryPut("in", m.text, result) end
         stats.returned = stats.returned + 1
-        ShowResult(m, result, Target())
-        end)
-    end
+        ShowResult(m, result, target)
+    end)
     if sent then
         stats.online = stats.online + 1
-    else
-        Finish()
-        if code == "consent" then return true end
-        stats.desktop = stats.desktop + 1
-        -- Geri dönüş kanalı şu an kullanılamıyor: çeviri masaüstü penceresinde gösterilir.
-        SendToApp(KIND_INCOMING, m.label .. "\n" .. m.author .. "\n" .. m.text)
-        if code == "down" then                   -- köprü az önce yanıt vermedi: sözlükle çevrilir
-            ShowOffline(m, Target())
+    elseif code ~= "consent" then
+        if code == "down" then
+            ShowOffline(m, target)
             BridgeNotice()
+        elseif DesktopIncoming(m) then
+            stats.desktop = stats.desktop + 1
+            Print(T("ATF_AUTO_DESKTOP"))
         else
-            Print(T("Çeviri masaüstü penceresinde (") .. reason .. ").")
+            Print(reason or T("ATF_AUTO_LOCAL"))
         end
     end
     return true
@@ -1118,27 +1347,18 @@ OnLinkClicked = function(link, chatFrame)
         return true
     end
     Stats(m.event).manual = Stats(m.event).manual + 1
-    if m.autoState == "waiting" then
-        if pendingCount > 0 then
-            m.manualFrame = chatFrame
-            Fire("original", m)
-            return true
-        end
+    if TF.autoGrant then TF.CancelAutoGrant() end
+    if m.autoState == "waiting" or m.autoState == "prepared" then
         m.autoState = "manual"
-    elseif m.autoState == "working" then
-        m.manualFrame = chatFrame
-        Fire("original", m)
-        return true
     end
-    return TranslateIncoming(m, chatFrame, false, false)
+    return TranslateIncoming(m, chatFrame, false)
 end
 
--- Schedule outside the chat filter, serializing requests to the shared hidden
--- receiver. This prevents a second group/raid message from clearing the first
--- response, and avoids stealing focus from a user typing in chat.
+-- Schedule outside the chat filter so repeated firings for separate chat tabs
+-- deduplicate. A bounded queue prevents raids from flooding the bridge.
 local autoQueue, autoTimer = {}, false
-local AUTO_WAIT = 12
-local AUTO_POLL = 0.20
+local AUTO_LIMIT = 40
+local AUTO_POLL = 0.30
 local PumpAutomatic
 local function SchedulePump(delay)
     if autoTimer or not C_Timer or not C_Timer.After then return end
@@ -1150,46 +1370,37 @@ local function SchedulePump(delay)
 end
 
 PumpAutomatic = function()
-    local item = autoQueue[1]
-    while item and item.message.autoState ~= "waiting" do
-        table.remove(autoQueue, 1)
-        item = autoQueue[1]
-    end
+    local item = table.remove(autoQueue, 1)
     if not item then return end
     local m = item.message
-    local combat = InCombatLockdown and InCombatLockdown()
-    local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
-    local typing = IsSecret(focus) or (focus ~= nil and focus ~= receiver)
-    local busy = pendingCount > 0 or typing
-    -- In combat follow the original desktop fallback; never focus the
-    -- receiver or bypass the client's protected chat. In local-only mode
-    -- translation requires no keyboard focus.
-    if not combat and not OfflineAlways() and m.onlineAtArrival and DB.autosend and busy and GetTime() < item.deadline then
-        SchedulePump(AUTO_POLL)
-        return
-    end
-    table.remove(autoQueue, 1)
+    if #autoQueue > 0 then SchedulePump(AUTO_POLL) end
+    if m.autoState ~= "waiting" then return end
     m.autoState = "working"
     local stats = Stats(m.event)
     stats.automatic = stats.automatic + 1
-    if #autoQueue > 0 then SchedulePump(AUTO_POLL) end
-    if not Safe(TranslateIncoming)(m, m.chatFrame, true, busy and not combat and DB.autosend) then
+    if not Safe(TranslateIncoming)(m, m.chatFrame, true) then
         m.autoState = "done"
         stats.failed = stats.failed + 1
     end
 end
 
 QueueAutomatic = function(m)
-    -- Only one queue entry per chat line, even with multiple chat frames.
     if m.autoState then return end
     m.autoState = "waiting"
-    m.onlineAtArrival = OnlineAllowed()
-    autoQueue[#autoQueue + 1] = {message=m, deadline=GetTime()+AUTO_WAIT}
+    m.onlineAtArrival = OnlineAllowed() and (not m.private or DB.onlineWhispers == true)
+    if #autoQueue >= AUTO_LIMIT then
+        local old = table.remove(autoQueue, 1).message
+        if old.autoState == "waiting" then
+            old.autoState = "done"
+            Stats(old.event).failed = Stats(old.event).failed + 1
+        end
+    end
+    autoQueue[#autoQueue + 1] = {message=m}
     SchedulePump(0.10)
 end
 
 local FILTER_EVENTS = {
-    "PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER", "RAID_WARNING",
+    "PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER", "RAID_WARNING", "GUILD", "WHISPER",
 }
 
 -- Battleground maçında, boss savaşında ve Mythic+ zindanında oyun sohbet mesajlarını eklentilerden
@@ -1245,6 +1456,7 @@ local SLASH = {
 }
 
 local passUntil         -- bu ana kadar gönderilen ilk mesaj beklenen çeviridir: dokunulmaz
+local passPrefix, passPrivate, recoverDraft
 local passSource        -- köprüye çevirmesi için gönderilen mesaj (gelen çeviriyle belleğe yazılır)
 local passText, passTextUntil   -- köprünün yazacağı hazır mesaj: birebir eşleşirse dokunulmaz
 local pasteBox          -- "Sohbete yaz" ile doldurulan kutu: içindeki mesaj dokunulmadan gider
@@ -1253,21 +1465,18 @@ local hintShown
 -- Köprünün sohbete yazacağı bir çeviri ya da hazır mesaj bekleniyor. O sırada kendiliğinden istek gönderilmez:
 -- alıcı kutusu klavye odağını alırsa köprünün Enter'ı sohbet yerine ona gider.
 function TF.ChatPending()
-    return passUntil ~= nil or passText ~= nil
+    return (passUntil ~= nil and GetTime() < passUntil) or passText ~= nil
 end
--- Köprü çeviriyi yazarken (Enter, yapıştır, Enter) kullanıcı da Enter'a basarsa kutu erken kapanır ve
--- çeviri gitmez. Bekleme sırasında kutu açılıp kapandıysa (gönderimden sonraki ilk kapanış sayılmaz)
--- köprü çalışıyordur: "yanıt vermiyor" denmez, mesaj kutuya geri konur.
-local passSentAt, passTouched
-local TOUCH_AFTER = 0.2         -- gönderimin kendi kapanışından sonraki kapanışlar sayılır (sn)
+local passSentAt
 
 -- Kutunun kanalını seçen komut: "/p", "/1", "/w İsim". Bilinmiyorsa nil.
 local function ChannelPrefix(box, chatType)
     if SLASH[chatType] then return SLASH[chatType] end
     if chatType == "WHISPER" then
         local name = box:GetAttribute("tellTarget")
-        if IsSecret(name) or type(name) ~= "string" or name == "" then return nil end
-        return (name:find(" ", 1, true) and "/cw " or "/w ") .. name     -- Forever'da iki kelimelik adlar /cw ister
+        if IsSecret(name) or type(name) ~= "string" or name == "" or name:find("[%c|]") then return nil end
+        local prefix = (name:find(" ", 1, true) and "/cw " or "/w ") .. name
+        return #prefix <= 60 and prefix or nil
     elseif chatType == "CHANNEL" then
         local id = GetChannelName(box:GetAttribute("channelTarget") or 0)
         if type(id) == "number" and id > 0 then return "/" .. id end
@@ -1279,12 +1488,6 @@ end
 -- kutuyu boşaltmak gönderimi iptal eder.
 -- Çevrimdışı gönderim beklemesizdir: çeviri cümle olarak kullanılabiliyorsa (Offline.Whole) mesaj
 -- çevirisiyle, değilse yazıldığı gibi gider (yarım yamalak bir karışım gönderilmez).
-local function OfflineSendable(text)
-    local result, coverage, _, _, loose = OfflineToGame(text)
-    if result and coverage >= OUTGOING_FULL and TF.Offline.Whole(loose) then return result end
-    return nil
-end
-
 -- Çevrilemeyen mesaj yazıldığı gibi gider ve bildirilir ki kendi dilinizde gittiği fark edilsin.
 -- Tanınmayan sözcüğü olmayan (yalnızca ad, sayı, bağlantı) ya da zaten oyun dilinde yazılmış
 -- mesaj bildirilmez.
@@ -1308,56 +1511,45 @@ local function OfflineSend(box, text)
     end
 end
 
--- Açık ve boş sohbet kutusunu kapatır: köprü yazmaya Enter ile kutuyu açarak başlar, kutu açıksa o
--- Enter onu kapatırdı. Kutuda yazı varsa false döner (kullanıcı yeni bir mesaj yazıyordur).
-local function CloseEmptyChatBox()
-    local active = (ChatFrameUtil and ChatFrameUtil.GetActiveWindow and ChatFrameUtil.GetActiveWindow())
-        or (ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow())
-    if type(active) ~= "table" then return true end
-    local ok, typed = pcall(active.GetText, active)
-    if not ok or IsSecret(typed) or (type(typed) == "string" and typed:find("%S")) then return false end
-    local deactivate = (ChatFrameUtil and ChatFrameUtil.DeactivateChat) or ChatEdit_DeactivateChat
-    if deactivate then pcall(deactivate, active) end
-    return true
+-- Never reopen a chat box from a timeout. Recovery is an explicit user action
+-- and preserves the original channel/whisper target.
+local function RetainDraft(text, prefix)
+    if not text then return end
+    recoverDraft = (prefix and prefix .. " " or "") .. text
+    Print(T("ATF_RECOVER_DRAFT"))
 end
 
--- Giden mesajı köprüye yollar ve köprünün çeviriyi sohbete yazmasını bekler. again: köprü yazarken
--- araya Enter girip mesaj gitmezse bir kez kendiliğinden yeniden yollanır.
-local function SendAuto(text, label, body, again)
-    SendToApp(KIND_OUTGOING_AUTO, Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
+function TF.RecoverOutgoing()
+    if not recoverDraft then Print(T("ATF_NO_DRAFT")); return end
+    local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+    if TF.InCombat() or IsSecret(focus) or focus ~= nil or TF.ChatPending() then
+        Print(T("ATF_RECOVER_BUSY"))
+        return
+    end
+    local text = recoverDraft
+    recoverDraft = nil
+    TF.PutInChat(text, true)
+end
+
+local function ClearPass()
+    passUntil, passSource, passPrefix, passPrivate, passSentAt = nil, nil, nil, nil, nil
+end
+
+-- Kind 4 includes the exact channel command in the frame sent to Windows.
+-- Do not retry unacknowledged sends automatically: they might already have
+-- gone out, and a late retry could open chat while the player is moving.
+local function SendAuto(text, label, prefix, private)
+    if not SendToApp(KIND_OUTGOING_AUTO, Utf8Cut(label, 60) .. "\n" .. prefix .. "\n" .. Clean(text), OUT_HOLD) then
+        RetainDraft(text, prefix)
+        return
+    end
     local deadline = GetTime() + TYPE_WAIT
-    passUntil, passSource = deadline, text
-    passSentAt, passTouched = GetTime(), false
-    -- Köprü kareyi kaçırdıysa (o an ekranın sol üstünü bir şey örttüyse) bir kez daha gösterilir.
-    -- İşaretli kareyi köprü, ilkini zaten aldıysa atlar.
-    C_Timer.After(RETRY_AT, function()
-        if passUntil ~= deadline then return end
-        SendToApp(KIND_OUTGOING_AUTO, RETRY_MARK .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
-    end)
+    passUntil, passSource, passPrefix, passPrivate = deadline, text, prefix, private
+    passSentAt = GetTime()
     C_Timer.After(TYPE_WAIT, function()
-        if passUntil ~= deadline then return end      -- çeviri geldi ya da yeni bir mesaj yazıldı
-        passUntil = nil
-        if passTouched then                           -- köprü yazarken Enter'a basıldı: köprü çalışıyor
-            passTouched = nil
-            local free = CloseEmptyChatBox()
-            if again and free then                    -- köprü bir kez daha yazar
-                SendAuto(text, label, body, false)
-                return
-            end
-            if free then
-                TF.PutInChat(text, true)              -- özgün mesaj; gönderilirken yine çevrilir
-                Print(T("Çeviri sohbete yazılırken Enter'a basıldı ve mesaj gitmedi; mesajınız sohbet kutusuna geri kondu, yeniden gönderin. Çeviri yazılırken tuşlara basmayın."))
-            else                                      -- kutuda yeni bir yazı var: üstüne yazılmaz
-                Print(T("Çeviri sohbete yazılırken Enter'a basıldı ve şu mesaj gitmedi: ") .. Escape(text))
-            end
-            return
-        end
-        BridgeDown()
-        local result = OfflineSendable(text)          -- kaybolmasın: çevrimdışı çevrilip kutuya konur
-        TF.PutInChat(result or text)
-        BridgeNotice(result
-            and T("Masaüstü programı yanıt vermiyor; mesaj çevrimdışı çevrilip sohbet kutusuna kondu, kontrol edip Enter ile gönderin.")
-            or T("Masaüstü programı yanıt vermiyor; mesajınız çevrilmeden sohbet kutusuna geri kondu."))
+        if passUntil ~= deadline then return end
+        ClearPass()
+        RetainDraft(text, prefix)
     end)
 end
 
@@ -1369,20 +1561,39 @@ local function OnPreSendText(_, box)
     if IsSecret(chatType) then return end
 
     -- Alıcı kutusu için gelen yanıt yanlışlıkla sohbet kutusuna düştüyse asla sohbete gitmesin.
+    local automaticMark = text:find("[[TFA:", 1, true)
+    if automaticMark then
+        local draft = text:sub(1, automaticMark - 1)
+        box:SetText("")
+        TF.HandleAutoReturn(text:sub(automaticMark))
+        if draft:find("%S") then RetainDraft(draft, ChannelPrefix(box, chatType)) end
+        return
+    end
     local mark = text:find(RETURN_MARK, 1, true)
     if mark then
         local draft = text:sub(1, mark - 1)
         box:SetText("")
         HandleReturn(text:sub(mark))
         if draft:find("%S") then
-            C_Timer.After(0, function() TF.PutInChat(draft, true) end)     -- yarım kalan taslak geri konur
+            RetainDraft(draft, ChannelPrefix(box, chatType))
         end
+        return
+    end
+
+    if passUntil and GetTime() >= passUntil then ClearPass() end
+    local currentPrefix = ChannelPrefix(box, chatType)
+    local sameDestination = currentPrefix == passPrefix or
+        (currentPrefix and passPrefix and LowerAscii(currentPrefix) == LowerAscii(passPrefix))
+    if passUntil and passPrivate and not sameDestination then
+        box:SetText("")
+        Print(T("ATF_WHISPER_TARGET_MISMATCH"))
         return
     end
 
     if text:sub(1, #RAW_MARK) == RAW_MARK then        -- masaüstü penceresinden yazılıp çevrilmiş mesaj
         box:SetText(text:sub(#RAW_MARK + 1))
-        passUntil, pasteBox = nil, nil
+        ClearPass()
+        pasteBox = nil
         BridgeUp()
         return
     end
@@ -1400,17 +1611,17 @@ local function OnPreSendText(_, box)
         pasteBox = nil
         return
     end
-    if passUntil then                                 -- köprünün yazdığı ya da elle yapıştırılan çeviri
+    if passUntil and sameDestination then  -- confirmed original destination
         local onTime = GetTime() < passUntil
-        local source = passSource
-        passUntil, passSource = nil, nil
+        local source, private = passSource, passPrivate
+        ClearPass()
         if onTime then
             BridgeUp()
             if source and source:find("|H", 1, true) then   -- çeviride düz ad olarak dönen bağlantılar
                 local restored = RestoreLinks(text, source)
                 if restored ~= text then box:SetText(restored) end
             end
-            if source and text ~= source then MemoryPut("out", source, text) end
+            if source and text ~= source and not private then MemoryPut("out", source, text) end
             return
         end
     end
@@ -1426,7 +1637,13 @@ local function OnPreSendText(_, box)
     end
     if OnlyLinks(text) then return end                -- yalnızca eşya/görev bağlantısı: çevrilecek metin yok
 
-    local prefix = ChannelPrefix(box, chatType)
+    local prefix = currentPrefix
+    if chatType == "WHISPER" and not prefix then
+        box:SetText("")
+        -- Without a known recipient never create a draft in the current channel.
+        PrintChat(T("ATF_WHISPER_TARGET_MISSING") .. " " .. Escape(text))
+        return
+    end
     local label = LABELS[chatType] or chatType
     if chatType == "WHISPER" and prefix then label = label .. " > " .. Clean(prefix:match("^%S+%s+(.*)$") or "") end
 
@@ -1441,12 +1658,29 @@ local function OnPreSendText(_, box)
         return
     end
     box:SetText("")
-    passSource = text
-    if DB.autosend and prefix then
-        SendAuto(text, label, Utf8Cut(prefix, 60) .. "\n" .. Clean(text), true)
+    if passUntil then
+        RetainDraft(text, prefix)
+        return
+    end
+    local private = chatType == "WHISPER"
+    if DB.autosend and prefix and not TF.InCombat() then
+        SendAuto(text, label, prefix, private)
     else
-        SendToApp(KIND_OUTGOING, Utf8Cut(label, 80) .. "\n" .. Clean(text))
+        if not SendToApp(KIND_OUTGOING, Utf8Cut(label, 80) .. "\n" .. Clean(text)) then
+            RetainDraft(text, prefix)
+            return
+        end
+        passSource, passPrefix, passPrivate = text, prefix, private
         passUntil = GetTime() + PASTE_WAIT
+        passSentAt = nil
+        local deadline = passUntil
+        C_Timer.After(PASTE_WAIT, function()
+            if passUntil == deadline then
+                ClearPass()
+                RetainDraft(text, prefix)
+            end
+        end)
+        if private then Print(T("ATF_WHISPER_PASTE") .. Escape(prefix)) end
         if not hintShown then
             hintShown = true
             Print(T("Çeviri panoya geliyor: |cffffffffEnter|r, |cffffffffCtrl+V|r, |cffffffffEnter|r."))
@@ -1456,7 +1690,6 @@ end
 
 local function OnFocusLost(_, box)
     if pasteBox == box then pasteBox = nil end
-    if passUntil and passSentAt and GetTime() - passSentAt > TOUCH_AFTER then passTouched = true end
 end
 
 local function SetupOutgoing()
@@ -1603,30 +1836,19 @@ end
 
 -- Masaüstü penceresi açılmak istendiğinde köprü çalışıyor mu? Yakın zamanda yanıt vermediyse kısa bir
 -- "[ping]" sorulur (köprü çevirmeden hemen yanıtlar). Yanıt yoksa programın kapalı olduğu söylenir.
-local ALIVE_FRESH, PING_GAP = 120, 30
-local pingAt
-
-local function AppNotRunning()
-    Print(T("Masaüstü programı çalışmıyor, pencere açılamadı. TranslateForever.exe'yi başlatın; programın sağ tık menüsünden \"Windows açılınca başlat\"ı işaretlerseniz oyunla birlikte açılır."))
-end
-
-local function CheckAppRunning()
-    if BridgeKnownDown() then
-        AppNotRunning()
-        return
-    end
-    local now = GetTime()
-    if (aliveAt and now - aliveAt < ALIVE_FRESH) or (pingAt and now - pingAt < PING_GAP) then return end
-    pingAt = now
-    TF.Request("my", "[ping]", "ok", function(result, why)       -- savaşta ya da yazarken sorulmaz
-        if not result and why == "nobridge" then AppNotRunning() end
-    end)
-end
-
 -- Masaüstü penceresini gösterir/gizler. state: "show" · "hide" · "settings" · nil (değiştir)
 function TF.ToggleApp(state)
-    SendToApp(KIND_APP_TOGGLE, state or "toggle")
-    if state ~= "hide" then CheckAppRunning() end
+    TF.appControl = (TF.appControl or 0) + 1
+    local control = TF.appControl
+    SendToApp(KIND_APP_TOGGLE, state or "toggle", 0.9)
+    -- Explicit show/hide is idempotent; retry once for a companion waking up.
+    -- Never repeat "toggle", which could undo a successful first click.
+    if state == "show" or state == "hide" then
+        C_Timer.After(1.5, function()
+            if control == TF.appControl then SendToApp(KIND_APP_TOGGLE, state, 0.9) end
+        end)
+    end
+    if state ~= "hide" then SendToApp(KIND_PING, "ping") end
 end
 
 -- "/1 merhaba" -> "/1", "merhaba";  "/w Jaina selam" -> "/w Jaina", "selam";  önek yoksa nil, metin
@@ -1728,7 +1950,7 @@ local lastReadyAt, lastReadyText = -1000, nil
 
 function TF.SendNow(text)
     local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
-    if not DB.autosend or IsSecret(focus) or focus ~= nil then
+    if TF.InCombat() or not DB.autosend or IsSecret(focus) or focus ~= nil then
         TF.PutInChat(text)
         return false
     end
@@ -1770,9 +1992,11 @@ function TF.SendNow(text)
     C_Timer.After(TYPE_WAIT, function()               -- köprü yazmadıysa mesaj sohbet kutusuna konur
         if passText ~= text or passTextUntil ~= deadline then return end
         passText = nil
-        BridgeDown()
-        TF.PutInChat(text)
-        BridgeNotice(typeIt)
+        if TF.InCombat() then
+            Print(T("ATF_COMBAT_OUTGOING") .. Escape(text))
+            return
+        end
+        RetainDraft(text, prefix)
     end)
     return true
 end
@@ -1835,20 +2059,48 @@ function TF.SetSetting(key, value)
             -- Stop unpublished queued frames and future retries immediately.
             queue = {}
             bridge:Hide()
+            TF.activeKind, TF.activePrivate = nil, nil
             -- No message waiting when consent was revoked may later go online.
+            if TF.autoGrant then TF.CancelAutoGrant() end
             for _, item in ipairs(autoQueue) do item.message.onlineAtArrival = false end
+            for _, item in ipairs(TF.returnQueue) do item.message.onlineAtArrival = false end
             local ids = {}
             for id in pairs(pending) do ids[#ids + 1] = id end
             for _, id in ipairs(ids) do Resolve(id, nil, "consent") end
             ReleaseReceiver()
-            if passSource and passUntil then TF.PutInChat(passSource, true) end
-            passUntil, passSource, passText, pasteBox = nil, nil, nil, nil
+            if passSource and passUntil then RetainDraft(passSource, passPrefix) end
+            ClearPass()
+            passText, pasteBox = nil, nil
         else
             SendLanguages()
         end
         Print(T(value and "ATF_CONSENT_ON" or "ATF_CONSENT_OFF"))
     end
-    if key == "auto" or key == "autosend" then passUntil, passText, pasteBox = nil, nil, nil end
+    if key == "onlineWhispers" and not value then
+        if TF.autoGrant and TF.autoGrant.message.private then TF.CancelAutoGrant() end
+        for _, item in ipairs(TF.returnQueue) do
+            if item.message.private then item.message.onlineAtArrival = false end
+        end
+        for _, item in ipairs(autoQueue) do
+            if item.message.private then item.message.onlineAtArrival = false end
+        end
+        for i = #queue, 1, -1 do
+            if queue[i].private then table.remove(queue, i) end
+        end
+        if TF.activePrivate then
+            TF.activeKind, TF.activePrivate = nil, nil
+            bridge:Hide()
+            if #queue > 0 then ShowNext() end
+        end
+    end
+    if (key == "autosend" and not value) or (key == "offlineAlways" and value) then
+        if TF.autoGrant then TF.CancelAutoGrant() end
+    end
+    if key == "auto" or key == "autosend" then
+        if passSource and passUntil then RetainDraft(passSource, passPrefix) end
+        ClearPass()
+        passText, pasteBox = nil, nil
+    end
     if key == "fixFont" then FixChatFonts() end
     Fire("settings")
 end
@@ -1897,6 +2149,20 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
     local cmd = (msg or ""):match("^%s*(%S*)"):gsub("[A-Z]", function(c) return string.char(c:byte() + 32) end)
     if cmd == "diagnostico" or cmd == "diag" then
         TF.AutoDiagnostic()
+        return
+    end
+    if cmd == "recuperar" or cmd == "recover" then
+        TF.RecoverOutgoing()
+        return
+    end
+    if cmd == "susurros" or cmd == "whispers" then
+        local action = (msg or ""):lower():match("^%s*%S+%s+(%S+)")
+        if action == "on" or action == "si" then
+            TF.SetSetting("onlineWhispers", true)
+        elseif action == "off" or action == "no" then
+            TF.SetSetting("onlineWhispers", false)
+        end
+        Print(T(DB.onlineWhispers and "ATF_WHISPERS_ON" or "ATF_WHISPERS_OFF"))
         return
     end
     if cmd == "privacy" or cmd == "privacidad" then
@@ -1987,6 +2253,8 @@ end)
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
+events:RegisterEvent("PLAYER_REGEN_DISABLED")
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("DISPLAY_SIZE_CHANGED")
 events:RegisterEvent("UI_SCALE_CHANGED")
@@ -2015,6 +2283,7 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         end
         if DB.auto == nil then DB.auto = true end     -- Instalación nueva: Enter traduce.
         if DB.marker == nil then DB.marker = true end
+        if DB.onlineWhispers == nil then DB.onlineWhispers = false end
         if DB.autosend == nil then DB.autosend = true end
         if DB.chatBar == nil then DB.chatBar = true end
         if DB.chatBarLocked == nil then DB.chatBarLocked = true end
@@ -2048,17 +2317,44 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
             SendToApp(KIND_PING, "ping")
             SendLanguages()                              -- program dilleri oyundan alır (seçildiyse)
         end)
+        -- The optional Windows launcher may still be starting the companion.
+        -- Retry only the non-personal handshake, without stealing focus.
+        C_Timer.After(10, function()
+            if not aliveAt then
+                SendToApp(KIND_PING, "ping")
+                SendLanguages()
+            end
+        end)
         C_Timer.After(1, Safe(FixChatFonts))             -- sonradan oluşturulan yazma kutuları için
         if not DB.onlineConsentChosen then
-            self:RegisterEvent("PLAYER_REGEN_ENABLED")
-            C_Timer.After(1.5, Safe(function()
-                TF.ShowConsentPrompt()
-                if DB.onlineConsentChosen or consentPromptShown then self:UnregisterEvent("PLAYER_REGEN_ENABLED") end
-            end))
+            C_Timer.After(1.5, Safe(TF.ShowConsentPrompt))
         end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        if TF.autoGrant then TF.CancelAutoGrant() end
+        TF.ResetAutoIdle()
+        -- A request sent immediately before combat might never return through
+        -- the hidden edit box. Release it without marking Windows offline.
+        for i = #queue, 1, -1 do
+            if TF.KeyboardKind(queue[i].kind) then table.remove(queue, i) end
+        end
+        if TF.KeyboardKind(TF.activeKind) then
+            TF.activeKind = nil
+            bridge:Hide()
+        end
+        CancelAll("combat")
+        -- Stop pending outbound retries too. An action the companion has
+        -- already received cannot be recalled, so never re-send it.
+        if passUntil and passSentAt then
+            if passSource then RetainDraft(passSource, passPrefix) end
+            ClearPass()
+        end
+        if passText then
+            Print(T("ATF_COMBAT_OUTGOING") .. Escape(passText))
+            passText = nil
+        end
+        if #queue > 0 and not bridge:IsShown() then ShowNext() end
     elseif event == "PLAYER_REGEN_ENABLED" then
         TF.ShowConsentPrompt()
-        if DB.onlineConsentChosen or consentPromptShown then self:UnregisterEvent("PLAYER_REGEN_ENABLED") end
     else
         Layout()
     end

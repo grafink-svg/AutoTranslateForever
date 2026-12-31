@@ -964,7 +964,7 @@ local function BuildSettingsPage(page)
         Check(page, T("Dil bağlantısı"), "marker",
             { T("Dil bağlantısı"), T("Gelen mesajların sonuna kendi dilinizin kodunu ([TR], [RU]...) tıklanabilir olarak ekler.") }),
         Check(page, T("Tuş gönderimi"), "autosend",
-            { T("Tuş gönderimi"), T("Köprü, çeviriyi oyuna Ctrl+V ve Enter yollayarak yazar."), T("Kapalıyken çeviriler panoda ve masaüstü penceresinde kalır.") }),
+            { T("Tuş gönderimi"), T("Köprü, çeviriyi oyuna Ctrl+V ve Enter yollayarak yazar."), T("ATF_RECEIVE_SAFE") }),
         Check(page, T("Sohbet düğmeleri"), "chatBar",
             { T("Sohbet düğmeleri"), T("Sohbet sekmelerinin yanında Çevir, Masaüstü ve Hazır düğmeleri.") }),
         Check(page, T("Her zaman çevrimdışı"), "offlineAlways",
@@ -1062,7 +1062,12 @@ local function BuildSettingsPage(page)
     consent.label:SetWidth(PAGE_W - 30)
     consent.label:SetWordWrap(false)
     table.insert(frame.checks, consent)
-    Note(page, T("ATF_CONSENT_SHORT"), -400)
+    local whispers = Check(page, T("ATF_WHISPERS_LABEL"), "onlineWhispers",
+        { T("ATF_WHISPERS_HINT"), "/tf susurros on | /tf susurros off" })
+    whispers:SetPoint("TOPLEFT", -2, -400)
+    whispers.label:SetWidth(PAGE_W - 30)
+    whispers.label:SetWordWrap(false)
+    table.insert(frame.checks, whispers)
 end
 
 local function Build()

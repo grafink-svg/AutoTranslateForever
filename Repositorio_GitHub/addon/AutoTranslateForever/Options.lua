@@ -334,7 +334,7 @@ local function BuildChat(page)
     Checks(page, {
         { "auto", T("Her mesajı çevir"), T("Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirir. Açık: tam tersi.") },
         { "marker", T("Gelen mesajlara dil bağlantısı ekle"), T("Bağlantıya tıklayınca mesajın çevirisi sohbete yazılır.") },
-        { "autosend", T("Tuş gönderimi (köprü oyuna yazar)"), T("Kapalıyken çeviriler panoda ve masaüstü penceresinde kalır.") },
+        { "autosend", T("Tuş gönderimi (köprü oyuna yazar)"), T("ATF_RECEIVE_SAFE") },
         { "offlineAlways", T("Her zaman çevrimdışı çevir"), T("Açıkken çeviriyi eklentinin içindeki sözlük yapar (8 dil, oyun ifadeleri). Kapalıyken sözlük yalnızca masaüstü programı yanıt vermezse kullanılır.") },
     }, -26)
 
@@ -380,7 +380,7 @@ local function BuildChat(page)
     Checks(page, {
         { "onlineConsent", T("ATF_CONSENT_LABEL"), T("ATF_CONSENT_HINT") },
     }, -380, 1)
-    Note(page, T("ATF_CONSENT_SHORT"), -410)
+    Checks(page, { { "onlineWhispers", T("ATF_WHISPERS_LABEL"), T("ATF_WHISPERS_HINT") } }, -410, 1)
 end
 
 local function BuildQuests(page)

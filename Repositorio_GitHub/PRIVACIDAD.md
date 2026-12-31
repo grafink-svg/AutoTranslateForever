@@ -5,7 +5,8 @@ Para dejar de enviar nuevos textos, desmarca la opción o usa `/tf privacidad of
 Las solicitudes ya entregadas al programa o al proveedor pueden terminar.
 
 ## Qué se procesa
-- Chat del grupo y banda, incluyendo mensajes del líder y avisos de banda.
+- Chat del grupo, banda y hermandad, incluyendo mensajes del líder y avisos de banda.
+- Susurros entrantes: procesamiento local por defecto. El envío automático al proveedor requiere, además de la autorización general, activar «Susurros automáticos en línea» (o /tf susurros on). Un clic deliberado en su etiqueta también puede solicitar una traducción en línea si el permiso general está activo. El addon 1.3.4 no añade las traducciones entrantes privadas manuales a su memoria persistente.
 - Mensajes que el usuario solicita traducir, incluidas traducciones salientes
   y textos de misiones. El autor/canal puede aparecer en el puente y sus
   mensajes locales. No se debe compartir información privada sin permiso.
@@ -42,7 +43,12 @@ En 1.3.3, el monitor de inicio automático es voluntario. Solo consulta los
 nombres y propietario de procesos locales mediante WMI y ejecuta el traductor
 ya incluido si detecta WoW. No lee chats, no captura pantalla, no introduce
 teclas y no usa la red. Puedes desactivarlo con Desactivar_inicio_automatico.vbs.
-El addon conserva temporalmente hasta 40 mensajes legibles en memoria durante
-combate (hasta 10 minutos); un mensaje enviado a Windows durante combate
-puede volver a consultarse para recuperar su traducción en el chat al salir.
-El permiso en línea sigue siendo imprescindible.
+En 1.3.5 la recepción en línea prepara traducciones en la memoria temporal
+de Windows. El addon solicita el retorno al chat solo quieto y fuera de combate,
+con una autorización de pantalla de corta duración validada por el puente.
+El proveedor no se vuelve a consultar para devolver el resultado preparado.
+Las colas son acotadas y no se escriben en SavedVariables; las traducciones de
+susurros no se guardan en la memoria persistente del addon. El programa externo
+puede registrar textos; no compartas registros o mensajes privados sin permiso.
+La retirada de permisos no retira mensajes ya entregados al proveedor o al
+programa, pero el addon no concede nuevos retornos de esos mensajes.
